@@ -19,8 +19,8 @@
 > 钉死条目 −1，7→6；layout 域 4→8 文件）；
 > §2/§3 路由/前端域结构不变，55 守恒）
 > 事实源：`scripts/frontend_domain_map.json`（前端域/白名单/init 序列）· `backend/app/routers/`（后端域）·
-> `scripts/service_domain_map.json`（services 15 域，§2b）· `scripts/service_dependency_allowlist.json`（冻结跨域边，只减不增）·
-> `backend/tests/test_route_inventory.py`（路由守恒 55）· 各 lint 脚本（门禁规则号）
+> `scripts/service_domain_map.json`（services 16 域，§2b）· `scripts/service_dependency_allowlist.json`（冻结跨域边，只减不增）·
+> `backend/tests/test_route_inventory.py`（路由守恒 56）· 各 lint 脚本（门禁规则号）
 > 规则真源：`docs/agent-ops/core/frontend.md`（前端 F1-F7 语义 / 落点义务）与 `DEVELOPMENT.md` 第 1-7 条——
 > 本图 §5 只登记「门禁与其实现」，不复述规则文本。
 > 本图回答「模块怎么摆、依赖往哪走、跨模块怎么对接、哪些门禁在守」。语义/契约向设计见
@@ -32,9 +32,9 @@
 后端栈                                    前端栈
 main.py（装配：include_router）            app.js（装配：imports + initXxx({deps}))
   ↓ import 只许向下（S1a）                  ↓ import 只许向下（F3）
-routers/ 13 域（→runtime 枢纽通道 ✓）       modules/ 14 域（D1-D15，D11 已退役）
+routers/ 14 域（→runtime 枢纽通道 ✓）       modules/ 14 域（D1-D15，D11 已退役）
   ↓ 薄委托                                   ↓（域内兄弟 | utils/* | F5 白名单叶服务）
-services/ 15 域（业务，§2b；域内互引 ✓，    shared/* · preview-state · api-state（共享状态）
+services/ 16 域（业务，§2b；域内互引 ✓，    shared/* · preview-state · api-state（共享状态）
   跨域须登记 S1b，禁→编排/路由/runtime）     （D4 shell / D5 preview-paging / D8 pipeline
 orchestration/（编排 = services 的同级        / D9 result-panels 为目录域）
   消费方：DI 注入不建服务；含批 1 上移的
@@ -61,7 +61,7 @@ core/ · models/ · packages/（L4 叶子；packages 独立可安装）
   `service_dependency_allowlist.json`（S1b，只减不增，新增条目 = 红线先问）；新增例外 = 数据编辑
   （前端 criterion L1+L2+L3 + evidence），不开代码口子。
 
-## §2 后端段：routers/ 13 域（逐行守恒：每行端点数 == 该文件 AST 实测；合计 55 == 冻结清单）
+## §2 后端段：routers/ 14 域（逐行守恒：每行端点数 == 该文件 AST 实测；合计 56 == 冻结清单）
 
 <!-- audit:backend-domains -->
 | 域 | 文件 | 端点数 | 职责 | owning doc |
@@ -78,13 +78,14 @@ core/ · models/ · packages/（L4 叶子；packages 独立可安装）
 | hitl | backend/app/routers/hitl.py | 3 | 人工复核队列 | docuvision-system-design.md |
 | webhooks | backend/app/routers/webhooks.py | 2 | 订阅清单/注册（WEBHOOK_ENABLED 开关 + admin-token 双守卫，fail-closed） | — |
 | pdftools | backend/app/routers/pdftools.py | 5 | PDF 工具（split/merge/metadata） | shared-ui-shell.md |
+| accounting | backend/app/routers/accounting.py | 1 | 会计导出摄取（POST /api/v1/accounting/ingest） | — |
 
 分层对接方式（后端）：
 - **router → service**：域内 import，路由函数显式 `response_model` 声明后编排调用（黄金样例 `routers/system.py`）。
 - **service → orchestration / core**：业务模块经编排层进管线；共享状态唯一枢纽 `core/runtime.py`（禁 import app.main）。
 - **装配**：`main.py` 逐域 `include_router`（无 prefix，路径全量——R2）。
 
-## §2b 后端段：services/ 15 域（三向守恒：本表文件列展开 ↔ `service_domain_map.json` ↔ 磁盘；fail-closed——新文件未映射 = ERROR）
+## §2b 后端段：services/ 16 域（三向守恒：本表文件列展开 ↔ `service_domain_map.json` ↔ 磁盘；fail-closed——新文件未映射 = ERROR）
 
 <!-- audit:backend-service-domains -->
 | 域 | 文件 | 职责 | owning doc | 出向跨域边 |
@@ -103,6 +104,7 @@ core/ · models/ · packages/（L4 叶子；packages 独立可安装）
 | infra | backend/app/services/{bbox_geometry,kie_default_rules,pdf_raster,pdf_tools_service,table_cell_confidence,text_first_contract,webhook_service}.py（7 文件） + backend/app/services/persistence/{__init__,analyze_job_store,queue_store}.py（3 文件） | 基础设施：PDF 光栅与工具、webhook、持久化、共享契约/度量叶（table_cell_confidence 逐格置信度量叶，批 6 迁入） | v1.5-roadmap.md、v1.7-roadmap.md（persistence）· evidence-layer.md §4.1（text_first_contract 契约） | — |
 | pipeline | backend/app/services/pii_mask.py | PII 掩码（分析前敏感信息遮蔽；原管线入口 `single_file_pipeline` 已于 2026-10-24 批 1 上移 `orchestration/`，#13 反向边就此消解） | — | — |
 | trial | backend/app/services/trial/{__init__,gt_diff}.py（2 文件） | GLM trial 真值比对 | — | — |
+| accounting | backend/app/services/accounting_ingest/{__init__,models,parsers,validators}.py（4 文件） | 会计导出摄取（P-054）：四类 CSV/XLSX → 规范化 schema + fail-loudly 校验 | — | — |
 
 共享壳（非域）：`backend/app/services/__init__.py` 为空壳（无 eager import），域归属 = shared，A2b 三向对账含它。
 共享叶（6）：`pdf_raster`、`text_first_contract`、`kie_default_rules`、`page_text_trust`、`bbox_geometry`、`table_cell_confidence`（I-1/P-038：L1 零出向机检 +
@@ -177,7 +179,7 @@ L2/L3 人审证据见 `service_domain_map.json` 的 `shared_leaf_modules`；任�
 | S1a | 层方向（02 表 1 ✗ 格 + A-2）：services 禁→orchestration/routers/runtime；orchestration 禁→routers/runtime；routers 禁互引；core(除 runtime)/models 禁→上三层；packages 禁→app.*（app.main 归 R3，A-5） | scripts/lint_services.py（`check_services`） | 第 7 条 | active |
 | S1b | services 域归属 fail-closed（新文件必须落域，未映射/幽灵 = ERROR）+ 跨域 import 须在 allowlist 登记（冻结棘轮只减不增，新增条目 = 红线先问）**或目标为已登记共享叶**（`shared_leaf_modules`，L1 零出向机检 + L2/L3 人审证据，任何域可 import） | scripts/lint_services.py（`check_services`） | 第 7 条 | active |
 | S1c | 域间依赖图无环：非豁免边成环 = ERROR；环上边全在册 = 90 天时钟到期后 WARN（A-9/A6 范式） | scripts/lint_services.py（`check_services`） | 第 7 条 | active |
-| INV-1 | (method,path) 集合 == 冻结清单 55 | backend/tests/test_route_inventory.py（`test_route_inventory_matches_frozen_set`） | 第 2 条 | active |
+| INV-1 | (method,path) 集合 == 冻结清单 56 | backend/tests/test_route_inventory.py（`test_route_inventory_matches_frozen_set`） | 第 2 条 | active |
 | INV-2 | 路由四要素 AST 冻结（name/signature/docstring/decorator kwargs） | backend/tests/test_route_contract_freeze.py（`test_route_contract_matches_frozen_baseline`） | 第 2 条 | active |
 | S-a/b/c | 行数预算 500 + 棘轮只减不增；main.py 禁 @app. 路由（脚本内编号 R-a/R-b/R-c） | scripts/lint_file_size.py（`DEFAULT_BUDGET`） | 第 1 条 | active |
 | F1 | 前端行数预算+单文件棘轮 | scripts/lint_frontend.py（`check_f1`） | 第 4 条 | active |
@@ -210,7 +212,7 @@ OpenAPI 全量快照：云端 pytest（上云前本机自查用 INV-2 契约冻�
 | 断言 | 内容 | 级别 |
 | A0 解析守卫 | 4 个锚各**恰好出现一次**（缺失/重复 = ERROR）；锚块数据行非空；数据行列数 == 表头列数；列按表头名定位（缺列 = ERROR）；§5 状态列 ∈ {active, retired, 时点工具}；「机检实现」单元格符合语法 `<path>` 或 `<path>（\`symbol\`）`：全大写 symbol → 该文件须有 `<symbol> =` 赋值；**其余一律按 `def <symbol>` 查找，查不到 = ERROR（fail-closed；未知 symbol 形态同样落到此错）**；无 symbol → 只断言 path 存在；状态列必须是裸枚举值，备注一律写进断言列 | ERROR |
 | A1 路径存在 | 全文抽 `backend/ frontend/ scripts/ docs/ packages/` 前缀路径（含行号剥离、glob 字符拒绝）+ §2/§3 单元格 `{a,b}.js` 花括号展开，逐个须存在于 worktree；无豁免前缀（出现运行时产物路径 = ERROR，届时带证据再加豁免） | ERROR |
-| A2 计数守恒 | §2 行数 == routers/*.py（除 __init__）数；**逐行**：端点数列 == 该文件 AST 实测（复用 `test_route_inventory._route_from_decorator`，import 失败 = ERROR）；**三条腿**：§2 端点数合计 == AST 合计 == `EXPECTED_COUNT`（55）；§3 第一列**集合** == `domains.keys()`；§3 `（N 文件）`单元格 == 展开后实际存在的文件数 | ERROR |
+| A2 计数守恒 | §2 行数 == routers/*.py（除 __init__）数；**逐行**：端点数列 == 该文件 AST 实测（复用 `test_route_inventory._route_from_decorator`，import 失败 = ERROR）；**三条腿**：§2 端点数合计 == AST 合计 == `EXPECTED_COUNT`（56）；§3 第一列**集合** == `domains.keys()`；§3 `（N 文件）`单元格 == 展开后实际存在的文件数 | ERROR |
 | A2b services 域对账 | §2b（锚 `backend-service-domains`）三向守恒：文件列花括号展开 ↔ `service_domain_map.json` 键（shared 壳走散文行登记）↔ 磁盘 `services/**/*.py`；未映射新文件 / 幽灵条目 / 行集不符 / 域集漂移 = ERROR（fail-closed，B-2）；边列域对键 ↔ allowlist `domain_pair` **双向**对账（I-3）；共享叶散文行计数与名单 ↔ `shared_leaf_modules` 对账；S1a/S1b/S1c 判据、冻结边棘轮与 90 天时钟由 `lint_services.py` 承载（§5 S 行，经 audit 接线） | ERROR / WARN |
 | A3 基建对账 | §3 基建 5 个登记数字与名单（utils · shared · `leaf_services`（名单与 json 键 basename 一致）· `shared_state_modules`（同前）· `boot_sequence`（数量））；**登记文本以 §3 为单一源，本格不留数字副本** | ERROR |
 | A4 登记完备 | 本文件出现在 docs/README.md Architecture 节；doc-sync owning 表（`docs/agent-ops/doc-sync-ownership.md`）含 module-map.md 行；该附表本身被 docs/README.md 索引 | ERROR |

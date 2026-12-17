@@ -216,6 +216,17 @@
     "docstring": "Update KIE fields after human review.",
     "decorator_kwargs": []
   },
+  "POST /api/v1/accounting/ingest": {
+    "name": "ingest_accounting",
+    "signature": "file: UploadFile=File(...), source: str=Form(...), report_type: str=Form(...), period: str=Form(...), currency: str=Form(...)",
+    "docstring": "Parse one accounting export (CSV/XLSX) into the normalized schema.",
+    "decorator_kwargs": [
+      [
+        "response_model",
+        "AccountingIngest"
+      ]
+    ]
+  },
   "POST /api/v1/analyze": {
     "name": "analyze_document",
     "signature": "background_tasks: BackgroundTasks, file: UploadFile=File(...), enable_layout: bool=Form(True), enable_table: bool=Form(True), enable_formula: bool=Form(False), enable_seal: bool=Form(False), enable_pii_mask: bool=Form(False), enable_figure_export: bool=Form(True), enable_kie: bool=Form(False), document_type: str=Form('auto'), language: str=Form('en'), ocr_engine: Optional[str]=Form(None), layout_engine: Optional[str]=Form(None), table_engine: Optional[str]=Form(None), table_allow_fullpage_fallback: Optional[bool]=Form(None), formula_disable_layout: bool=Form(False), formula_disable_preprocess: bool=Form(False), formula_two_stage_threshold_retry: bool=Form(True), formula_primary_layout_threshold: float=Form(0.5), formula_fallback_layout_threshold: float=Form(0.2), formula_layout_threshold: Optional[float]=Form(None), pipeline_formula_batch_size: int=Form(1), return_raw: bool=Form(False), kie_query_fields: Optional[str]=Form(None), kie_pages: Optional[str]=Form(None), table_template: Optional[str]=Form(None), enable_hitl: bool=Form(True), table_text_backfill: str=Form('auto')",

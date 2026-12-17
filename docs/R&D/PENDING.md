@@ -3,9 +3,9 @@
 > 每次会话开始时检查本文件——可见"有 N 条结论待确认"。
 > 结论确认后：晋升 `docs/architecture/`，然后从本清单移除。
 
-## 待确认（本区共 **20** 条）
+## 待确认（本区共 **21** 条）
 
-- **机检索引（勿手改）**：`P-008` `P-011` `P-015` `P-017` `P-018` `P-020` `P-023` `P-024` `P-025` `P-026` `P-027` `P-033` `P-034` `P-035` `P-036` `P-037` `P-038` `P-047` `P-048` `P-049` `R-004-L1`
+- **机检索引（勿手改）**：`P-008` `P-011` `P-015` `P-017` `P-018` `P-020` `P-023` `P-024` `P-025` `P-026` `P-027` `P-033` `P-034` `P-035` `P-036` `P-037` `P-038` `P-047` `P-048` `P-049` `P-054` `R-004-L1`
 - **状态是单一事实源**：每条标题下首行的 `> status: <open|decided|landed|retained> · since: YYYY-MM-DD`。
   状态计数与 90 天滞留 WARN 由 `scripts/audit_agent_ops.py`（门禁 **DOC-3**）输出——**本抬头不再手写统计副本**
   （P-019 单源化教训（该条已结并移除，见上行历史）：数字副本必漂，清账前此处曾把 5 条已结条目计在"待裁决"）。
@@ -588,3 +588,10 @@ A1 试件 / S-1·S-2 切分规则 / D8 engine 列原样复用；新 D 系列契�
 - **清偿（2026-11-26）**：判件 `runs/R-004/steps/p043-cloud-retest-e2e-2026-11-26.md`（bus @ e5da8b2）4/4 全 PASS——flowCVerified=true 三面物证（n8n 整链 Execute workflow / 容器 IP 172.17.0.2 POST /api/v1/webhooks 200 与宿主 127.0.0.1 来源可区分 / dispatch 真实投递成功）+ ②UNRUN 升级宿主日志直接锚（fields_count=16）；agentD 收尾轮判读 verdict（bus @ 4617894，judge 脚本 7d574ec 零漂移四锚核验）+ Ying 签「同意判读，R-004 收口证据面正式全闭」。
 - **状态**：已清偿销账——R-004 收口证据面零遗留验证项；verdict-closure 收尾轮全闭注记已回写（bus）。
 - **指针**：`runs/R-004/verdict-closure.md`（收尾轮全闭段）｜判件 e5da8b2｜收尾轮 verdict 4617894。
+
+### P-054 · 会计导出摄取适配器：四类 CSV/XLSX → 统一规范化 schema（2026-12-17 立项并裁决）
+> status: decided · since: 2026-12-17
+- **来源**：bus 台账 §8 编号基准（P-054 为准，KB 旧 P-050；P-055~057 已占用）；执行包 v3 `assets/P-054-accounting-ingest-pack-v3.md` @ hash `9636ceda…`（agent-bus@`08e7e7f8`，Ying 12-17 14:37 批定稿）。
+- **已裁决**：D1=甲（独立 router + `POST /api/v1/accounting/ingest`）/ D2=甲（电子发票 XML 本批不入）；依赖零新增（pandas 2.1.4 / openpyxl 3.1.2 同栈）；经 review-01/02/03 三轮对抗审查 PASS 可开工。
+- **在途义务清单**：按 v3 §3 的 17 项触面施工（+ 清单外 3 处补漏 + CI 登记授权）→ AC1 真实样本采集（Ying 本机 Xero/QBO 8 份）→ AC1–AC6 C4 核销通过 → 转 `landed`。
+- **指针**：CHANGELOG `[Unreleased]` Added ｜ `docs/architecture/module-map.md` §2/§2b ｜ bus `runs/P-054/`（review-01/02/03 + execution trace）。

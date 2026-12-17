@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **P-054 — 会计导出摄取适配器（四类 CSV/XLSX → 统一规范化 schema）**: 新增 `services/accounting_ingest` 域（models/validators/parsers）与 `POST /api/v1/accounting/ingest` 路由（multipart 上传，D1=甲）；四类报表（trial_balance / ar_ap_aging / budget / gl_detail）× 两平台（xero / qbo）解析为冻结字段名的 AccountingIngest schema，六子类 fail-loudly 异常（零静默修正、零猜小数点）、TB 借贷平衡与账龄桶校验；金样 8 份入 `tests/golden/accounting/` 由独立 `test_accounting_golden.py` 棘轮机检；依赖零新增（pandas 2.1.4 / openpyxl 3.1.2 同栈）；D2=甲电子发票 XML 本批不入。真实样本采集与 CI 云端验证见执行包 v3 §6 / AC1 / AC6。
+
 ### Removed
 
 ### Changed

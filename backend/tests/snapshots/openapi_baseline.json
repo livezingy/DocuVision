@@ -1,6 +1,62 @@
 {
   "components": {
     "schemas": {
+      "AccountingIngest": {
+        "additionalProperties": false,
+        "description": "Normalized result of one accounting export file.",
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "report_type": {
+            "enum": [
+              "trial_balance",
+              "ar_ap_aging",
+              "budget",
+              "gl_detail"
+            ],
+            "title": "Report Type",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "type": "object"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "source": {
+            "enum": [
+              "xero",
+              "qbo"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source",
+          "report_type",
+          "period",
+          "currency",
+          "rows",
+          "warnings"
+        ],
+        "title": "AccountingIngest",
+        "type": "object"
+      },
       "Body_analyze_document_api_v1_analyze_post": {
         "properties": {
           "document_type": {
@@ -424,6 +480,40 @@
           "file"
         ],
         "title": "Body_document_profile_scan_api_v1_document_profile_post",
+        "type": "object"
+      },
+      "Body_ingest_accounting_api_v1_accounting_ingest_post": {
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "file": {
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "report_type": {
+            "title": "Report Type",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "source",
+          "report_type",
+          "period",
+          "currency"
+        ],
+        "title": "Body_ingest_accounting_api_v1_accounting_ingest_post",
         "type": "object"
       },
       "Body_ocr_recognize_api_v1_ocr_post": {
@@ -1583,6 +1673,45 @@
           }
         },
         "summary": "Root"
+      }
+    },
+    "/api/v1/accounting/ingest": {
+      "post": {
+        "description": "Parse one accounting export (CSV/XLSX) into the normalized schema.",
+        "operationId": "ingest_accounting_api_v1_accounting_ingest_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_ingest_accounting_api_v1_accounting_ingest_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountingIngest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ingest Accounting"
       }
     },
     "/api/v1/analyze": {

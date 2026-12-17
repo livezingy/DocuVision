@@ -167,6 +167,7 @@ logger.info(
 # ============================================
 # Router registration (v1.8.2 split — include order pinned)
 # ============================================
+from app.routers.accounting import router as accounting_router  # noqa: E402
 from app.routers.analyzer import router as analyzer_router  # noqa: E402
 from app.routers.batch import router as batch_router  # noqa: E402
 from app.routers.batch_export import router as batch_export_router  # noqa: E402
@@ -195,6 +196,7 @@ routers_to_include = [
     hitl_router,
     webhooks_router,
     pdftools_router,
+    accounting_router,
 ]
 for _router in routers_to_include:
     app.include_router(_router)

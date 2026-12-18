@@ -147,6 +147,7 @@
     "backend/app/services/export_render_markdown.py": "report",
     "backend/app/services/accounting_ingest/__init__.py": "accounting",
     "backend/app/services/accounting_ingest/models.py": "accounting",
+    "backend/app/services/accounting_ingest/normalizers.py": "accounting",
     "backend/app/services/accounting_ingest/parsers.py": "accounting",
     "backend/app/services/accounting_ingest/validators.py": "accounting"
   }

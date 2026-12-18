@@ -104,7 +104,7 @@ core/ · models/ · packages/（L4 叶子；packages 独立可安装）
 | infra | backend/app/services/{bbox_geometry,kie_default_rules,pdf_raster,pdf_tools_service,table_cell_confidence,text_first_contract,webhook_service}.py（7 文件） + backend/app/services/persistence/{__init__,analyze_job_store,queue_store}.py（3 文件） | 基础设施：PDF 光栅与工具、webhook、持久化、共享契约/度量叶（table_cell_confidence 逐格置信度量叶，批 6 迁入） | v1.5-roadmap.md、v1.7-roadmap.md（persistence）· evidence-layer.md §4.1（text_first_contract 契约） | — |
 | pipeline | backend/app/services/pii_mask.py | PII 掩码（分析前敏感信息遮蔽；原管线入口 `single_file_pipeline` 已于 2026-10-24 批 1 上移 `orchestration/`，#13 反向边就此消解） | — | — |
 | trial | backend/app/services/trial/{__init__,gt_diff}.py（2 文件） | GLM trial 真值比对 | — | — |
-| accounting | backend/app/services/accounting_ingest/{__init__,models,parsers,validators}.py（4 文件） | 会计导出摄取（P-054）：四类 CSV/XLSX → 规范化 schema + fail-loudly 校验 | — | — |
+| accounting | backend/app/services/accounting_ingest/{__init__,models,normalizers,parsers,validators}.py（5 文件） | 会计导出摄取（P-054）：四类 CSV/XLSX → preamble/别名/数值格式归一化 → 规范化 schema + fail-loudly 校验 | — | — |
 
 共享壳（非域）：`backend/app/services/__init__.py` 为空壳（无 eager import），域归属 = shared，A2b 三向对账含它。
 共享叶（6）：`pdf_raster`、`text_first_contract`、`kie_default_rules`、`page_text_trust`、`bbox_geometry`、`table_cell_confidence`（I-1/P-038：L1 零出向机检 +

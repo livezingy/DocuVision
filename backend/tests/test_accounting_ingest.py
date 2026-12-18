@@ -5,6 +5,7 @@ tmp_path only — tracked fixture/golden directories are never mutated.
 """
 from __future__ import annotations
 
+import csv
 from pathlib import Path
 
 import pytest
@@ -158,3 +159,92 @@ def test_schema_forbids_unknown_fields() -> None:
             warnings=[],
             unknown="field",
         )
+
+
+def test_preamble_and_xero_tb_aliases(tmp_path: Path) -> None:
+    path = _write(
+        tmp_path,
+        "xero_tb.csv",
+        "Trial Balance\nDemo Company (US)\nAs at 31 October 2025\n\n"
+        "Account Code,Account,Debit - Year to date,Credit - Year to date\n"
+        '400,Sales,"2,340.00",0.00\n'
+        '500,Bank,0.00,"2,340.00"\n',
+    )
+    result = _parse(path, "trial_balance")
+    assert len(result.rows) == 2
+    assert result.rows[0]["debit"] == "2340.00"
+    assert result.warnings == []
+
+
+def test_preamble_aging_five_bucket_rollup(tmp_path: Path) -> None:
+    path = _write(
+        tmp_path,
+        "qbo_aging.csv",
+        "A/R Aging Summary Report\nSandbox Company_US_2\nAs of March 4, 2026\n\n"
+        "Customer,CURRENT,1 - 30,31 - 60,61 - 90,91 AND OVER,Total\n"
+        'Acme,100.00,0.00,0.00,0.00,"-1,000.00","-900.00"\n',
+    )
+    result = _parse(path, "ar_ap_aging", source="qbo")
+    assert result.rows[0]["bucket_90"] == "-1000.00"
+    assert result.rows[0]["balance"] == "-900.00"
+
+
+def test_qbo_gl_signed_amount_becomes_debit_or_credit(tmp_path: Path) -> None:
+    path = _write(
+        tmp_path,
+        "qbo_gl.csv",
+        "General Ledger\nSandbox Company_US_2\nJanuary 1, 2023\n\n"
+        "Distribution account,Transaction date,Memo/Description,Amount,Balance\n"
+        "Checking,Beginning Balance,,,\n"
+        "Accounts Payable,01/06/2023,Bill,-645.16,100.00\n"
+        'Sales,01/07/2023,Deposit,"1,234.56",200.00\n'
+        "Sales,01/08/2023,Zero,0.00,200.00\n",
+    )
+    result = _parse(path, "gl_detail", source="qbo")
+    assert len(result.rows) == 2
+    assert result.rows[0]["credit"] == "645.16"
+    assert result.rows[1]["debit"] == "1234.56"
+
+
+def test_two_level_tb_header_selects_first_period(tmp_path: Path) -> None:
+    path = tmp_path / "qbo_tb.csv"
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["Trial Balance"])
+        writer.writerow(["Sandbox Company_US_2"])
+        writer.writerow(["As of December 31, 2025"])
+        writer.writerow(["Full name", "January 2023", "", "February 2023", ""])
+        writer.writerow(["", "Debit", "Credit", "Debit", "Credit"])
+        writer.writerow(["1000 - Sales", "100.00", "0.00", "200.00", "0.00"])
+        writer.writerow(["2000 - Bank", "0.00", "100.00", "0.00", "200.00"])
+    result = _parse(path, "trial_balance", source="qbo")
+    assert len(result.rows) == 2
+    assert result.rows[0]["debit"] == "100.00"
+    assert result.rows[1]["credit"] == "100.00"
+
+
+def test_budget_preamble_and_dynamic_period_columns(tmp_path: Path) -> None:
+    path = _write(
+        tmp_path,
+        "xero_budget.csv",
+        "Budget Comparison\nDemo Company (US)\n1 November 2025\n\n"
+        "Account Code,Account Name,Nov 2025 Budget,Nov 2025 Actual,Nov 2025 Variance\n"
+        '400,Sales,"3,150.00",0.00,0.00\n'
+        "500,Costs,-50.00,0.00,0.00\n",
+    )
+    result = _parse(path, "budget")
+    assert result.rows[0]["Nov 2025 Budget"] == "3150.00"
+    assert "Nov 2025 Actual" not in result.rows[0]
+    assert len(result.warnings) == 1
+
+
+def test_bad_numeric_still_fails_behind_preamble(tmp_path: Path) -> None:
+    path = _write(
+        tmp_path,
+        "bad_preamble.csv",
+        "Trial Balance\nDemo Company (US)\nAs at 31 October 2025\n\n"
+        "Account Code,Account,Debit - Year to date,Credit - Year to date\n"
+        "400,Sales,40.7-4098MHz,0.00\n",
+    )
+    with pytest.raises(BadNumeric, match="40.7-4098MHz"):
+        _parse(path, "trial_balance")

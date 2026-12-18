@@ -6,18 +6,17 @@ read function so test collection stays light (no eager heavy import).
 """
 from __future__ import annotations
 
-import csv
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
 from app.services.accounting_ingest.models import AccountingIngest, ReportType, Source
+from app.services.accounting_ingest.normalizers import normalize_table
 from app.services.accounting_ingest.validators import (
     AccountingIngestError,
     BadNumeric,
     EmptyFile,
     MissingColumn,
-    WrongFileType,
     balance,
     bucket_sum_equal,
     ensure_unique,
@@ -61,31 +60,6 @@ BUDGET_PERIOD_ALIASES: Tuple[str, ...] = tuple(
 ) + tuple(
     ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 )
-
-_SUPPORTED_SUFFIXES = {".csv", ".xlsx", ".xlsm"}
-
-
-def _read_table(path: Path) -> Tuple[List[str], List[List[str]]]:
-    suffix = path.suffix.lower()
-    if suffix == ".csv":
-        with open(path, newline="", encoding="utf-8-sig") as handle:
-            rows = [list(row) for row in csv.reader(handle)]
-    elif suffix in {".xlsx", ".xlsm"}:
-        import pandas as pd
-
-        frame = pd.read_excel(path, engine="openpyxl", dtype=str, keep_default_na=False)
-        rows = [list(frame.columns)] + [list(row) for row in frame.values.tolist()]
-    else:
-        raise WrongFileType(f"unsupported file suffix {suffix!r}; expected csv/xlsx")
-
-    if not rows or not [cell for cell in rows[0] if str(cell).strip()]:
-        raise EmptyFile(f"{path.name}: no header row")
-    header = [str(cell).strip() for cell in rows[0]]
-    data = [row for row in rows[1:] if any(str(cell).strip() for cell in row)]
-    if not data:
-        raise EmptyFile(f"{path.name}: no data rows")
-    return header, data
-
 
 def _resolve_columns(
     header: List[str],
@@ -212,10 +186,6 @@ def _parse_gl_detail(
                 "summary": cells["summary"],
             }
         )
-    ensure_unique(
-        (f"{row['date']}|{row['account']}|{row['summary']}" for row in rows),
-        label="gl_detail.date+account+summary",
-    )
     return rows, []
 
 
@@ -233,18 +203,18 @@ def parse_export(
     target = Path(path)
     if not target.is_file():
         raise EmptyFile(f"file not found: {target}")
-    header, data = _read_table(target)
-    columns = _resolve_columns(header, report_type, column_map)
-    require_columns(header, columns.values(), report_type=report_type)
+    table = normalize_table(target, report_type, column_map, period_columns)
+    columns = _resolve_columns(table.header, report_type, table.column_map)
+    require_columns(table.header, columns.values(), report_type=report_type)
 
     if report_type == "trial_balance":
-        rows, warnings = _parse_trial_balance(header, data, columns)
+        rows, warnings = _parse_trial_balance(table.header, table.data, columns)
     elif report_type == "ar_ap_aging":
-        rows, warnings = _parse_ar_ap_aging(header, data, columns)
+        rows, warnings = _parse_ar_ap_aging(table.header, table.data, columns)
     elif report_type == "budget":
-        rows, warnings = _parse_budget(header, data, columns, period_columns)
+        rows, warnings = _parse_budget(table.header, table.data, columns, table.period_columns)
     elif report_type == "gl_detail":
-        rows, warnings = _parse_gl_detail(header, data, columns)
+        rows, warnings = _parse_gl_detail(table.header, table.data, columns)
     else:  # pragma: no cover - schema Literal guards this
         raise AccountingIngestError(f"unsupported report_type {report_type!r}")
 

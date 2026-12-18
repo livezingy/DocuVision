@@ -593,5 +593,5 @@ A1 试件 / S-1·S-2 切分规则 / D8 engine 列原样复用；新 D 系列契�
 > status: decided · since: 2026-12-17
 - **来源**：bus 台账 §8 编号基准（P-054 为准，KB 旧 P-050；P-055~057 已占用）；执行包 v3 `assets/P-054-accounting-ingest-pack-v3.md` @ hash `9636ceda…`（agent-bus@`08e7e7f8`，Ying 12-17 14:37 批定稿）。
 - **已裁决**：D1=甲（独立 router + `POST /api/v1/accounting/ingest`）/ D2=甲（电子发票 XML 本批不入）；依赖零新增（pandas 2.1.4 / openpyxl 3.1.2 同栈）；经 review-01/02/03 三轮对抗审查 PASS 可开工。
-- **在途义务清单**：按 v3 §3 的 17 项触面施工（+ 清单外 3 处补漏 + CI 登记授权）→ AC1 真实样本采集（Ying 本机 Xero/QBO 8 份）→ AC1–AC6 C4 核销通过 → 转 `landed`。
-- **指针**：CHANGELOG `[Unreleased]` Added ｜ `docs/architecture/module-map.md` §2/§2b ｜ bus `runs/P-054/`（review-01/02/03 + execution trace）。
+- **在途义务清单**：批 1+2 施工已毕（v3 §3 触面 17 项 + 归一化批 2 @ DocuVision `8ee98c6`：CI 3/3 + 云端端点 6 真 + 2 合成 8/8 HTTP 200 + 负例 400，AC6 证据齐 @ PR #134）→ **批 3**：budget 真实列头映射修正（agentD channel-scan 2026-12-18 行动建议#4，bus@`273352c7`：真实 QBO Budget vs. Actuals 一手列头 `Actual/Budget/over Budget/% of Budget`，现解析器该形态 MissingColumn 已本机实证；含合成件 #14 夹具列头重生成——golden 棘轮基线变更须写明来源与再生成命令，synthetic 禁入 real/ 与金样）→ AC1 真实 budget：**等真实客户单**（Ying 2026-12-18 裁决；agentD 渠道增量扫描结构性负结果复核维持，Xero demo/QBO test drive 注册路径未弃但降级）→ AC1–AC6 C4 核销通过 → 转 `landed`。
+- **指针**：CHANGELOG `[Unreleased]` Added ｜ `docs/architecture/module-map.md` §2/§2b ｜ bus `runs/P-054/`（review-01/02/03 + execution trace + channel-scan-2026-12-18）。

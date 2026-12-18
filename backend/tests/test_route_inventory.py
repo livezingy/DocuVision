@@ -92,9 +92,11 @@ EXPECTED_ROUTES: set[tuple[str, str]] = {
     ("POST", "/api/v1/pdf-tools/metadata"),
     ("POST", "/api/v1/pdf-tools/searchable"),
     ("POST", "/api/v1/pdf-tools/form-fill"),
+    # accounting
+    ("POST", "/api/v1/accounting/ingest"),
 }
 
-EXPECTED_COUNT = 55
+EXPECTED_COUNT = 56
 
 
 def _route_from_decorator(dec: ast.AST) -> tuple[str, str] | None:

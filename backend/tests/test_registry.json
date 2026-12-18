@@ -244,6 +244,14 @@
  "test_table_strategy_meta.py": {
   "kind": "full"
  },
+ "test_accounting_golden.py": {
+  "kind": "phase-a-ci",
+  "note": "P-054 AC3 golden ratchet: 8 samples rerun through pure parser (no paddle/server)"
+ },
+ "test_accounting_ingest.py": {
+  "kind": "phase-a-ci",
+  "note": "P-054 AC2/AC4 contract: six exception subclasses + TB imbalance difference (pure logic mock)"
+ },
  "test_task_persistence.py": {
   "kind": "full"
  },

@@ -50,6 +50,7 @@ Deletion rule: a pack/record is deletable once **no tracked document still refer
 | [P034/P-034-云测第2-3轮-复核记录.md](runs/P034/P-034-云测第2-3轮-复核记录.md) | P-034 云测第 2-3 轮复核记录（X2 键省略稀释 + limits 退化再定性 → P0-P3 对策待裁决） |
 | （已删）P034/p034_round4_cloud_test.sh → [scripts/cloud/cloud_round_test.sh](../../scripts/cloud/cloud_round_test.sh) | P-034 第 4 轮一键云测脚本**已提炼入库**（2026-10-27，`dcf99a2`/`4eb3939`，用户改版的 venv/基线包含核验/打包改进一并吸收）；目录原件同批删除，git 历史可回溯；后续云测一律用 `scripts/cloud/` 金样例 |
 | [P034/p034_round4_artifacts_dcf99a2_20261027_065004.tar.gz](runs/P034/p034_round4_artifacts_dcf99a2_20261027_065004.tar.gz) | P-034 第 4 轮产物包（七件齐：双侧日志/result JSON×4/summary；已解包留档同目录） |
+| [P-054/local-only-real-samples-compat-20261218.md](runs/P-054/local-only-real-samples-compat-20261218.md) | P-054 真实样本兼容性前后对照（14/14 MissingColumn 证据 + preamble/别名/数值格式/桶聚合根因；归一化后 6 真 + 2 合成 8/8 解析通过；§7/§8 云端端点验证 @ `8ee98c6`（8/8）与 `669fe70`（批 3 后 9/9，含真实 QBO 形态）：均含负例 400，AC6 证据齐，AC1 真实 budget 仍缺） |
 | [R-003/pack.md](runs/R-003/pack.md) | R-003 执行包 v1.2（P-042 Egress：客户 schema → Sheets/Excel 直写；已投放施工完毕；run CLOSED（verdict 链见 bus）；v1.2 定稿 @ bus `5c62c477`） |
 | [R-003/contract.md](runs/R-003/contract.md) | R-003 契约（P-042 六 AC / 范围 / 实施纪律） |
 | [R-003/review-01.md](runs/R-003/review-01.md) | R-003 执行包 v1.1 审核记录（有条件通过：P1×4 / P2×5；已回投 bus @ `53c0b600`；v1.2 处置闭环） |

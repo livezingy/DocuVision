@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **P-054 — 会计导出摄取适配器（四类 CSV/XLSX → 统一规范化 schema）**: 新增 `services/accounting_ingest` 域（models/validators/parsers）与 `POST /api/v1/accounting/ingest` 路由（multipart 上传，D1=甲）；四类报表（trial_balance / ar_ap_aging / budget / gl_detail）× 两平台（xero / qbo）解析为冻结字段名的 AccountingIngest schema，六子类 fail-loudly 异常（零静默修正、零猜小数点）、TB 借贷平衡与账龄桶校验；金样 8 份入 `tests/golden/accounting/` 由独立 `test_accounting_golden.py` 棘轮机检；依赖零新增（pandas 2.1.4 / openpyxl 3.1.2 同栈）；D2=甲电子发票 XML 本批不入。真实样本采集与 CI 云端验证见执行包 v3 §6 / AC1 / AC6。
+  **批 2（真实导出归一化）**：新增 `services/accounting_ingest/normalizers.py`——preamble 头行定位（前 12 行扫描）、Xero/QBO 列别名映射、千分位/括号负数/空白借贷位数值归一化、QBO 五桶账龄聚合至冻结四桶 schema（`61 - 90` + `Older` 合入 `bucket_90`）、QBO 双层 Trial Balance 表头摊平、QBO 有符号 `Amount` 派生借贷（零值行剔除）；`parsers.py` 读表改经 `normalize_table`，真实 QBO GL 导出存在合法重复键故移除 gl_detail 的 date+account+summary 唯一性校验（其余三域保留）；`test_accounting_ingest.py` 新增 6 例（preamble / 别名 / 数值格式 / 双层表头 / 动态期间列 / 坏数值仍 fail-loudly）；本机 6 真 + 2 合成样本 8/8 解析通过（`docs/R&D/runs/P-054/` local-only 复验记录）。真实 budget 样本仍缺（synthetic 禁入 real/ 与金样，Ying 2026-12-18 裁决乙），AC1 未宣告完成。**批 3（budget 真实列头映射，agentD channel-scan 行动建议#4，bus@`273352c7`）**：`normalizers.py` budget 分支识别真实 QBO Budget vs. Actuals（Total）形态（`over Budget` 列指纹）——空首列改写为 `Account Name`（account_code 回退同列，沿双层 TB 摊平先例）、期间列显式取 `Budget`（排除派生列 `over Budget`/`% of Budget`，避免 `%` 值触发 BadNumeric）；`budget_qbo.xlsx` 夹具按一手列头重生成（Decipher 结构参照，sample data synthetic-illustrative），golden `budget-qbo-001` 基线同步（再生成方式见 `test_accounting_golden.py` docstring）；新增契约测试 2 例（真实形态 happy path + 缺 `Budget` 列 fail-loudly）。批 3 后真实 QBO budget 导出可解析；AC1 仍等真实客户单样本。
+
 ### Removed
 
 ### Changed

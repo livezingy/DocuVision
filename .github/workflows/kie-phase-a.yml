@@ -71,6 +71,7 @@ jobs:
             tests/test_task_kie_fields_patch.py tests/test_pdf_tools_service.py \
             tests/test_ocr_service_engine_params.py \
             tests/test_route_contract_freeze.py tests/test_route_inventory.py \
+            tests/test_accounting_ingest.py tests/test_accounting_golden.py \
             -q --tb=short
 
       # test_table_result_mapper.py was retired with the idle core modules

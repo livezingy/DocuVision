@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **P-054 — golden 棘轮卸载 synthetic budget 条目（裁决乙-B，Ying 2026-12-18）**: 「synthetic 禁入金样」口径明确覆盖 AC3 回归金样——`tests/golden/accounting/samples.jsonl` 移除 `budget-xero-001`/`budget-qbo-001` 两条（棘轮 8→6、budget counts 2→0，只减不增）；budget 回归覆盖由 `test_accounting_ingest.py` 契约测试承接（3 例：xero 动态期间列 + QBO 真实形态 + 缺列 fail-loudly）；`budget_xero.csv`/`budget_qbo.xlsx` 夹具保留为真实形状工件（当前无 golden 引用，真样本到位后重基线用）。硬义务已登记 PENDING P-054：真实 budget 样本到位 → 真样本入 golden 恢复 budget 棘轮护栏。
+
 ### Fixed
 
 ## [1.14.0] — 2026-11-27

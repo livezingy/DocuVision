@@ -248,3 +248,37 @@ def test_bad_numeric_still_fails_behind_preamble(tmp_path: Path) -> None:
     )
     with pytest.raises(BadNumeric, match="40.7-4098MHz"):
         _parse(path, "trial_balance")
+
+
+def test_qbo_budget_vs_actuals_total_columns(tmp_path: Path) -> None:
+    path = _write(
+        tmp_path,
+        "qbo_budget.csv",
+        "Sample company\n"
+        "Budget vs. Actuals: FY_2026 Budget - FY26 P&L\n"
+        "October 2026\n\n"
+        ",Actual,Budget,over Budget,% of Budget\n"
+        'Sales,1000.00,"1,200.00",-200.00,-16.7%\n'
+        "Costs,800.00,700.00,100.00,14.3%\n",
+    )
+    result = _parse(path, "budget", source="qbo")
+    assert result.rows[0]["account_code"] == "Sales"
+    assert result.rows[0]["account_name"] == "Sales"
+    assert result.rows[0]["Budget"] == "1200.00"
+    assert "Actual" not in result.rows[0]
+    assert "over Budget" not in result.rows[0]
+    assert result.warnings == []
+
+
+def test_qbo_budget_without_budget_column_fails_loudly(tmp_path: Path) -> None:
+    path = _write(
+        tmp_path,
+        "qbo_budget_no_budget.csv",
+        "Sample company\n"
+        "Budget vs. Actuals: FY_2026 Budget - FY26 P&L\n"
+        "October 2026\n\n"
+        ",Actual,over Budget,% of Budget\n"
+        "Sales,1000.00,-200.00,-16.7%\n",
+    )
+    with pytest.raises(AccountingIngestError, match="no period columns resolvable"):
+        _parse(path, "budget", source="qbo")

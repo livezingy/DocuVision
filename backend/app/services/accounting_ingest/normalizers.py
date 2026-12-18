@@ -33,7 +33,10 @@ _HEADER_MARKERS: Dict[str, Tuple[str, ...]] = {
         "Invoice", "Invoice No", "Invoice Number", "Contact", "Customer",
         "Supplier", "Vendor", "Party", "Current",
     ),
-    "budget": ("Account Code", "AccountCode", "Code", "Account Name", "AccountName", "Account"),
+    "budget": (
+        "Account Code", "AccountCode", "Code", "Account Name", "AccountName",
+        "Account", "Actual", "over Budget",
+    ),
     "gl_detail": ("Date", "Transaction Date", "Transaction date", "Account", "Debit", "Credit"),
 }
 
@@ -234,12 +237,35 @@ def _normalize_aging(table: NormalizedTable) -> None:
 
 
 def _normalize_budget(table: NormalizedTable) -> None:
-    _set_default(table.column_map, "account_code", _find(table.header, ("Account Code", "Code", "Account")))
-    _set_default(table.column_map, "account_name", _find(table.header, ("Account Name", "Account")))
+    qbo_total = _find(table.header, ("over Budget",)) is not None
+    code = _find(table.header, ("Account Code", "Code", "Account"))
+    name = _find(table.header, ("Account Name", "Account"))
+    if (
+        qbo_total
+        and code is None
+        and name is None
+        and table.header
+        and not _text(table.header[0])
+    ):
+        # Real QBO Budget vs. Actuals (Total) leaves the account column header
+        # cell empty while data rows carry the account name in column 0
+        # (agentD channel-scan 2026-12-18, Decipher structure). account_code
+        # falls back to the same column (two-level TB flatten precedent).
+        table.header[0] = "Account Name"
+        code = name = "Account Name"
+    _set_default(table.column_map, "account_code", code)
+    _set_default(table.column_map, "account_name", name)
     if table.period_columns is None:
-        table.period_columns = [
-            cell for cell in table.header if re.search(r"\bBudget\b", cell, re.I)
-        ]
+        if qbo_total:
+            # Total-budget layout: keep only the primary budget measure; the
+            # derived "over Budget" and ratio "% of Budget" columns are not
+            # period columns (a "%" value would fail numeric fail-loudly).
+            budget_column = _find(table.header, ("Budget",))
+            table.period_columns = [budget_column] if budget_column else None
+        else:
+            table.period_columns = [
+                cell for cell in table.header if re.search(r"\bBudget\b", cell, re.I)
+            ]
 
 
 def _normalize_gl_detail(table: NormalizedTable) -> None:

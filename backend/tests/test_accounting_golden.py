@@ -3,6 +3,13 @@
 Independent golden file under tests/golden/accounting/ (evidence domain is
 untouched). Reads each sample and re-runs the pure parser, asserting the
 normalized rows and warnings match the checked-in baseline exactly.
+
+Fixture provenance: budget_qbo.xlsx follows the real QBO "Budget vs. Actuals
+(Total)" column layout ("" / Actual / Budget / over Budget / % of Budget,
+preamble "Sample company" / report title / period) per agentD channel-scan
+2026-12-18 (agent-bus@273352c7, Decipher one-hand structure reference);
+sample data is synthetic-illustrative. Regenerate with a workbook of those
+rows written via openpyxl (see CHANGELOG [Unreleased] P-054 batch 3).
 """
 from __future__ import annotations
 

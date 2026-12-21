@@ -1,0 +1,258 @@
+/**
+ * P-KIE-P2 F1 unit tests: enhanced KIE fields panel (fields_v2 apparatus).
+ * Covers: three-state badges / threshold boundaries, degraded matrix, per-domain
+ * opt-in, hardcoded schema order, LINE ITEMS columns + yellow dot, DOM update and
+ * the field-card -> overlay highlight linkage.
+ */
+import { beforeEach, describe, it, expect, vi } from 'vitest';
+import {
+    FIELD_CONF_HIGH,
+    FIELD_CONF_LOW,
+    INVOICE_FIELD_ORDER,
+    RECEIPT_FIELD_ORDER,
+    INVOICE_LINE_COLUMNS,
+    RECEIPT_LINE_COLUMNS,
+    isEnhancedFieldsResult,
+    orderedFieldNames,
+    lineColumnsForDocType,
+    describeFieldState,
+    renderFieldCard,
+    renderLineItems,
+    initResultPanelsFields,
+    updateContentFields,
+} from '../../modules/result-panels/fields.js';
+
+function makeInvoiceResult() {
+    return {
+        view: {
+            fields_v2: {
+                schema_version: 2,
+                doc_type: 'invoice',
+                fields: {
+                    total: { value: '$110.00', confidence: 0.95, presence: 'present', bbox: null },
+                    invoice_number: { value: 'INV-100', confidence: 0.6, presence: 'present', bbox: null },
+                    payment_terms: { value: '', confidence: 0, presence: 'not_present', bbox: null },
+                    tax_total: { value: '$10.00', confidence: 0.59, presence: 'present', bbox: null },
+                    uncertain_field: { value: 'maybe', confidence: 0.5, presence: 'uncertain', bbox: null },
+                    items: {
+                        value: [
+                            { description: { value: 'Widget', confidence: 0.9, presence: 'present' }, amount: { value: '$100', confidence: 0.9, presence: 'present' } },
+                            { description: { value: 'Gadget', confidence: 0.9, presence: 'present' }, amount: { value: '$10', confidence: 0.9, presence: 'present' } },
+                        ],
+                        confidence: null,
+                        presence: 'present',
+                        bbox: null,
+                    },
+                },
+            },
+        },
+        quality: { kie_items_count: 2 },
+    };
+}
+
+function setupFieldsDom() {
+    document.body.innerHTML = `
+      <button class="content-sub-tab" data-content="fields" id="tabBtnFields"></button>
+      <div class="content-view" id="contentFieldsView">
+        <div class="kie-meta-line" id="contentFieldsMeta"></div>
+        <div class="kie-fields-grid" id="contentFieldsList"><div class="kie-field-card">legacy</div></div>
+        <div class="kie-v2-panels hidden" id="kieV2Panels">
+          <div class="kie-fields-v2" id="contentFieldsV2"></div>
+          <div class="kie-line-items" id="contentLineItems"></div>
+        </div>
+      </div>`;
+}
+
+describe('field state bands (A.5)', () => {
+    it('present high confidence >= 0.9 -> green pill with percent', () => {
+        const state = describeFieldState({ presence: 'present', confidence: FIELD_CONF_HIGH });
+        expect(state.badgeClass).toBe('green');
+        expect(state.badgeText).toBe('90%');
+        expect(describeFieldState({ confidence: 0.95 }).badgeClass).toBe('green');
+    });
+
+    it('present medium confidence 0.6..0.9 -> yellow pill', () => {
+        expect(describeFieldState({ presence: 'present', confidence: 0.89 }).badgeClass).toBe('yellow');
+        expect(describeFieldState({ presence: 'present', confidence: FIELD_CONF_LOW }).badgeClass).toBe('yellow');
+    });
+
+    it('present low confidence < 0.6 -> red pill', () => {
+        expect(describeFieldState({ presence: 'present', confidence: 0.59 }).badgeClass).toBe('red');
+    });
+
+    it('not_present -> gray pill + dashed card + tooltip', () => {
+        const state = describeFieldState({ presence: 'not_present', confidence: 0 });
+        expect(state.badgeClass).toBe('gray');
+        expect(state.badgeText).toBe('NOT PRESENT');
+        expect(state.cardClass).toBe('not-present');
+        expect(state.tooltip).toBe('document has no such field');
+    });
+
+    it('uncertain -> yellow pill + yellow border card + LOW CONFIDENCE', () => {
+        const state = describeFieldState({ presence: 'uncertain', confidence: 0.5 });
+        expect(state.badgeClass).toBe('yellow');
+        expect(state.cardClass).toBe('uncertain');
+        expect(state.note).toBe('LOW CONFIDENCE');
+    });
+
+    it('present with null confidence -> neutral placeholder pill', () => {
+        const state = describeFieldState({ presence: 'present', confidence: null });
+        expect(state.badgeClass).toBe('neutral');
+        expect(state.badgeText).toBe('—');
+    });
+});
+
+describe('renderFieldCard', () => {
+    it('renders uppercase name and green badge for a high-confidence field', () => {
+        const html = renderFieldCard('invoice_number', { value: 'INV-100', confidence: 0.95, presence: 'present' }, 3);
+        expect(html).toContain('INVOICE_NUMBER');
+        expect(html).toContain('INV-100');
+        expect(html).toContain('kie-field-badge--green');
+        expect(html).toContain('data-field-index="3"');
+    });
+
+    it('renders not_present card with the full tooltip and state note', () => {
+        const html = renderFieldCard('payment_terms', { value: '', confidence: 0, presence: 'not_present' }, 2);
+        expect(html).toContain('kie-field-card--not-present');
+        expect(html).toContain('title="document has no such field"');
+        expect(html).toContain('NOT PRESENT');
+    });
+
+    it('escapes HTML in field values', () => {
+        const html = renderFieldCard('seller_name', { value: '<b>Acme</b>', confidence: 0.95, presence: 'present' }, 0);
+        expect(html).toContain('&lt;b&gt;Acme&lt;/b&gt;');
+        expect(html).not.toContain('<b>Acme</b>');
+    });
+});
+
+describe('field order and opt-in (A.6 matrix)', () => {
+    it('invoice schema order is hardcoded (invoice_number first, items excluded)', () => {
+        expect(INVOICE_FIELD_ORDER[0]).toBe('invoice_number');
+        const names = orderedFieldNames({
+            total: {}, items: {}, invoice_number: {}, extra_custom: {},
+        }, 'invoice');
+        expect(names[0]).toBe('invoice_number');
+        expect(names).not.toContain('items');
+        expect(names[names.length - 1]).toBe('extra_custom');
+    });
+
+    it('receipt schema order is hardcoded (receipt_number first)', () => {
+        expect(RECEIPT_FIELD_ORDER[0]).toBe('receipt_number');
+        const names = orderedFieldNames({ salesperson: {}, receipt_number: {}, items: {} }, 'receipt');
+        expect(names).toEqual(['receipt_number', 'salesperson']);
+    });
+
+    it('enhanced applies only to schema_version 2 invoice/receipt; old + other domains degrade', () => {
+        // 1) new v2 invoice task
+        expect(isEnhancedFieldsResult(makeInvoiceResult())).toBe(true);
+        // 2) old task: no fields_v2
+        expect(isEnhancedFieldsResult({ view: { fields: { total: '$1' } } })).toBe(false);
+        // 3) schema_version mismatch
+        expect(isEnhancedFieldsResult({ view: { fields_v2: { schema_version: 1, doc_type: 'invoice', fields: {} } } })).toBe(false);
+        // 4) non-invoice/receipt domain (per-domain opt-in)
+        expect(isEnhancedFieldsResult({ view: { fields_v2: { schema_version: 2, doc_type: 'id_card', fields: {} } } })).toBe(false);
+        // enhanced field with missing bbox (backfill failure) still renders as enhanced card
+        const withNullBbox = makeInvoiceResult();
+        withNullBbox.view.fields_v2.fields.total.bbox = null;
+        expect(isEnhancedFieldsResult(withNullBbox)).toBe(true);
+    });
+
+    it('line columns: invoice 6 / receipt 3 in pinned order', () => {
+        expect(lineColumnsForDocType('invoice').map((c) => c.label)).toEqual(
+            INVOICE_LINE_COLUMNS.map((c) => c.label),
+        );
+        expect(lineColumnsForDocType('invoice').map((c) => c.key)).toEqual(
+            ['description', 'quantity', 'unit', 'unit_price', 'tax', 'amount'],
+        );
+        expect(lineColumnsForDocType('receipt').map((c) => c.label)).toEqual(
+            RECEIPT_LINE_COLUMNS.map((c) => c.label),
+        );
+        expect(lineColumnsForDocType('receipt').map((c) => c.key)).toEqual(
+            ['description', 'quantity', 'total_price'],
+        );
+    });
+});
+
+describe('renderLineItems', () => {
+    it('renders invoice columns in order from items.value rows', () => {
+        const result = makeInvoiceResult();
+        const html = renderLineItems(result.view.fields_v2.fields, 'invoice', result.quality);
+        const posDesc = html.indexOf('DESCRIPTION');
+        const posAmount = html.indexOf('AMOUNT');
+        expect(posDesc).toBeGreaterThan(-1);
+        expect(posAmount).toBeGreaterThan(posDesc);
+        expect(html).toContain('Widget');
+        expect(html).toContain('$100');
+    });
+
+    it('renders receipt total-price column order', () => {
+        const fields = {
+            items: {
+                value: [{ description: { value: 'Coffee', presence: 'present' }, total_price: { value: '$5.00', presence: 'present' } }],
+                presence: 'present',
+            },
+        };
+        const html = renderLineItems(fields, 'receipt', { kie_items_count: 1 });
+        expect(html).toContain('TOTAL PRICE');
+        expect(html).not.toContain('UNIT PRICE');
+        expect(html).toContain('Coffee');
+    });
+
+    it('adds a yellow dot when rows length differs from quality.kie_items_count', () => {
+        const result = makeInvoiceResult();
+        const html = renderLineItems(result.view.fields_v2.fields, 'invoice', { kie_items_count: 3 });
+        expect(html).toContain('class="kie-line-dot"');
+    });
+
+    it('no yellow dot when rows length equals quality.kie_items_count', () => {
+        const result = makeInvoiceResult();
+        const html = renderLineItems(result.view.fields_v2.fields, 'invoice', result.quality);
+        expect(html).not.toContain('class="kie-line-dot"');
+    });
+
+    it('empty items -> No line items detected', () => {
+        const html = renderLineItems({}, 'invoice', { kie_items_count: 0 });
+        expect(html).toContain('No line items detected');
+    });
+});
+
+describe('updateContentFields DOM', () => {
+    beforeEach(setupFieldsDom);
+
+    it('enhanced result renders cards in schema order and swaps panels', () => {
+        updateContentFields(makeInvoiceResult());
+        expect(document.getElementById('kieV2Panels').classList.contains('hidden')).toBe(false);
+        expect(document.getElementById('contentFieldsList').classList.contains('hidden')).toBe(true);
+        const cards = document.querySelectorAll('#contentFieldsV2 .kie-field-card[data-field-index]');
+        expect(cards).toHaveLength(5);
+        expect(cards[0].dataset.fieldName).toBe('invoice_number');
+        expect(cards[cards.length - 1].dataset.fieldName).toBe('uncertain_field');
+        expect(cards[0].dataset.fieldIndex).toBe('1');
+    });
+
+    it('field card click calls injected highlightResultItem(field, object-order index)', () => {
+        const spy = vi.fn();
+        initResultPanelsFields({ highlightResultItem: spy });
+        updateContentFields(makeInvoiceResult());
+        const card = document.querySelector('#contentFieldsV2 .kie-field-card[data-field-name="invoice_number"]');
+        card.click();
+        expect(spy).toHaveBeenCalledWith('field', 1);
+        expect(card.classList.contains('kie-field-card-active')).toBe(true);
+    });
+
+    it('old v1 result hides enhanced panels and restores the normal grid', () => {
+        updateContentFields(makeInvoiceResult());
+        updateContentFields({ view: { fields: { total: '$1' } } });
+        expect(document.getElementById('kieV2Panels').classList.contains('hidden')).toBe(true);
+        expect(document.getElementById('contentFieldsList').classList.contains('hidden')).toBe(false);
+        expect(document.getElementById('contentFieldsV2').innerHTML).toBe('');
+    });
+
+    it('non-enhanced domain v2 keeps the normal grid (per-domain opt-in)', () => {
+        updateContentFields({
+            view: { fields_v2: { schema_version: 2, doc_type: 'id_card', fields: { name: { value: 'X', presence: 'present', confidence: 0.9 } } } },
+        });
+        expect(document.getElementById('kieV2Panels').classList.contains('hidden')).toBe(true);
+        expect(document.getElementById('contentFieldsList').classList.contains('hidden')).toBe(false);
+    });
+});

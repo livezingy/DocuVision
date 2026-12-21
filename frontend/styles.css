@@ -2902,3 +2902,239 @@ body.show-analysis .analyzed-region {
     }
 }
 
+/* ==========================================================================
+   P-KIE-P2 F1/F2/F4/F5 - enhanced KIE result presentation (fields_v2)
+   Pure append: component classes only, no existing rule is modified.
+   ========================================================================== */
+.kie-v2-panels {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.kie-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.kie-panel-title {
+    margin: 0;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+}
+
+.kie-fields-v2 {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.kie-field-card--enhanced .kie-field-card-header {
+    justify-content: space-between;
+    align-items: center;
+}
+
+.kie-field-name {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+}
+
+.kie-field-value {
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    color: var(--text-primary);
+    word-break: break-word;
+    white-space: pre-wrap;
+}
+
+.kie-field-state-note {
+    margin-top: 6px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+}
+
+.kie-field-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+.kie-field-badge--green {
+    background: var(--success-500);
+    color: var(--bg-primary);
+}
+
+.kie-field-badge--yellow {
+    background: var(--warning-500);
+    color: var(--bg-primary);
+}
+
+.kie-field-badge--red {
+    background: var(--error-500);
+    color: var(--text-primary);
+}
+
+.kie-field-badge--gray {
+    background: var(--bg-elevated);
+    color: var(--text-tertiary);
+}
+
+.kie-field-badge--neutral {
+    background: var(--bg-elevated);
+    color: var(--text-secondary);
+}
+
+.kie-field-card--not-present {
+    border-style: dashed;
+    border-color: var(--border-strong);
+}
+
+.kie-field-card--uncertain {
+    border-color: var(--warning-500);
+}
+
+.kie-field-card-active {
+    outline: 2px solid var(--primary-400);
+    outline-offset: 1px;
+}
+
+.kie-line-items-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+}
+
+.kie-line-items-table th {
+    text-align: left;
+    padding: 6px 8px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.kie-line-items-table td {
+    padding: 6px 8px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border-subtle);
+    font-family: var(--font-mono);
+    word-break: break-word;
+}
+
+.kie-line-dot-col {
+    width: 14px;
+    padding-left: 2px;
+    padding-right: 2px;
+}
+
+.kie-line-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--warning-500);
+}
+
+.kie-line-items-empty {
+    padding: 12px;
+    font-size: 0.82rem;
+    color: var(--text-tertiary);
+    text-align: center;
+}
+
+.kie-validation-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.kie-validation-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+}
+
+.kie-validation-equation {
+    font-family: var(--font-mono);
+    word-break: break-word;
+}
+
+.kie-validation-mark {
+    font-weight: 700;
+    min-width: 14px;
+}
+
+.kie-validation-mark--pass {
+    color: var(--success-400);
+}
+
+.kie-validation-mark--fail {
+    color: var(--error-400);
+}
+
+.kie-validation-detail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 2px 0 4px 22px;
+    font-size: 0.74rem;
+    font-family: var(--font-mono);
+    color: var(--text-tertiary);
+}
+
+.kie-validation-detail-note {
+    color: var(--text-secondary);
+}
+
+.kie-result-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.kie-footer-btn {
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-default);
+    background: var(--bg-elevated);
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+
+.kie-footer-btn:hover:not(:disabled) {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+}
+
+.kie-footer-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.svg-field-label {
+    pointer-events: none;
+    user-select: none;
+}
+

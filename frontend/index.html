@@ -310,6 +310,29 @@
                         <div class="kie-fields-grid" id="contentFieldsList">
                             <!-- KIE fields will be populated here -->
                         </div>
+                        <!-- P-KIE-P2 F1/F2/F4: enhanced fields_v2 presentation (invoice/receipt opt-in) -->
+                        <div class="kie-v2-panels hidden" id="kieV2Panels">
+                            <section class="kie-panel" id="kieFieldsPanel">
+                                <h4 class="kie-panel-title">FIELDS</h4>
+                                <div class="kie-fields-v2" id="contentFieldsV2"></div>
+                            </section>
+                            <section class="kie-panel" id="kieLineItemsPanel">
+                                <h4 class="kie-panel-title">LINE ITEMS</h4>
+                                <div class="kie-line-items" id="contentLineItems"></div>
+                            </section>
+                            <section class="kie-panel" id="kieValidationPanel">
+                                <h4 class="kie-panel-title">VALIDATION</h4>
+                                <div class="kie-validation-list" id="contentValidation"></div>
+                            </section>
+                            <div class="kie-result-footer" id="kieResultFooter">
+                                <button type="button" class="kie-footer-btn" id="btnExportProofPack" disabled
+                                    title="Export Proof Pack (annotated.pdf + report + review list) — available in a follow-up pack">Export Proof Pack</button>
+                                <button type="button" class="kie-footer-btn" id="btnPushSheets" disabled
+                                    title="Google Sheets channel (P-044) — available in a follow-up pack">Push to Google Sheets</button>
+                                <button type="button" class="kie-footer-btn" id="btnReviewList" disabled
+                                    title="Open HITL review list">Review List (0 flagged)</button>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="content-view hidden" id="contentFormulasView">

@@ -194,6 +194,9 @@ async def kie_step(ctx: PipelineContext) -> None:
     total_model_load_ms = 0
     last_metadata: Dict[str, Any] = {}
     temp_rasters: List[str] = []
+    # P-KIE-P1 B5 (pack-phase123-v2): per-page v2 collection; v1 fields path
+    # and its 18 consumers are untouched.
+    v2_by_page: Dict[str, Dict[str, Any]] = {}
 
     async def _extract_one_page(page_num: int, vl_image_path: Optional[str]) -> Dict[str, Any]:
         prep = preprocessed_image_path if page_num == 1 else None
@@ -230,6 +233,9 @@ async def kie_step(ctx: PipelineContext) -> None:
             page_fields = {}
             if isinstance(kie_result, dict):
                 page_fields = kie_result.get("fields", {}) if isinstance(kie_result.get("fields", {}), dict) else {}
+                # P-KIE-P1 B5: collect the parallel v2 assembly (additive).
+                if isinstance(kie_result.get("fields_v2"), dict):
+                    v2_by_page[str(page_num)] = kie_result["fields_v2"]
                 try:
                     confidence_values.append(float(kie_result.get("confidence_avg", 0.0) or 0.0))
                 except (TypeError, ValueError):
@@ -294,6 +300,23 @@ async def kie_step(ctx: PipelineContext) -> None:
         )
         fields = backfill_schema_keys(fields, schema_keys)
 
+    # P-KIE-P1 B5: document-level v2 passthrough (additive) + text_first
+    # page texts persisted for the envelope-stage bbox backfill (B6).
+    from app.services.kie.field_merge import mean_present_confidence, merge_fields_v2
+
+    kie_fields_v2 = merge_fields_v2(v2_by_page, document_type)
+    if kie_fields_v2 is not None:
+        ctx["result"]["kie_fields_v2"] = kie_fields_v2
+    if tf_payloads:
+        ctx["result"]["kie_text_first_pages"] = {
+            int(p): "\n".join(
+                str(w)
+                for w in ((tf_payloads.get(p) or {}).get("windows") or [])
+            )
+            for p in selected_pages
+            if p in tf_payloads
+        }
+
     items_count = sum_items_count(fields) if multipage else int(
         last_metadata.get("items_count", 0) or 0
     )
@@ -327,6 +350,29 @@ async def kie_step(ctx: PipelineContext) -> None:
                 "schema_fields": list(policy.schema_field_names),
             },
         )
+    # P-KIE-P1 B4/B5: conservation failures never mutate values and never
+    # pass silently -- flagged into the HITL review list (reason=conservation).
+    from app.services.kie.field_validation import validate_conservation
+
+    conservation_results = validate_conservation(document_type, fields)
+    if conservation_results:
+        ctx["result"]["kie_validation_conservation"] = conservation_results
+    if conservation_results and any(
+        not item.get("passed") for item in conservation_results
+    ) and options.get("enable_hitl", True):
+        from app.services.hitl_queue import hitl_queue
+
+        await hitl_queue.enqueue(
+            str(ctx.get("task_id", "")),
+            str(ctx["task"].get("file_name", "")),
+            "kie_conservation_failed",
+            {
+                "reason": "conservation",
+                "conservation": conservation_results,
+                "fields": fields,
+                "hitl_profile": policy.profile,
+            },
+        )
     ctx["result"]["kie_meta"] = {
         "attempted": True,
         "succeeded": True,
@@ -348,6 +394,9 @@ async def kie_step(ctx: PipelineContext) -> None:
         "kie_pages_truncated": pages_truncated,
         "kie_multipage_merge": multipage,
         "resolved_document_type": document_type,
+        # P-KIE-P1 B5 (P2-2): fill-rate caliber unchanged; the model-side
+        # mean lives in a NEW key (quality-layer fields untouched).
+        "kie_confidence_mean": mean_present_confidence(kie_fields_v2),
     }
     logger.info(
         "KIE step completed | task_id={} | document_type={} | fields_count={} | pages={} | multipage={}",

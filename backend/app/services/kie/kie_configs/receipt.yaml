@@ -5,15 +5,17 @@ prompt_template: |
   你是一个专业的收据信息提取助手。
   请仔细分析图片中的收据，将提取的信息严格填入下方 JSON 模板。
   要求：
-  1. 只输出 JSON，不要任何额外解释或 Markdown 代码块标记。
-  2. 所有字段值一律使用 JSON 字符串（金额、数量、比例也用字符串，例如 "12.50"、"15%"），不要用 JSON 数字类型。
+  1. 只输出 JSON，不要任何额外解释或 Markdown 代码块标记。除 output_format 示例外，所有字段按 output_format 所示的对象形态输出（含 "value"、"confidence"、"presence" 三键）。
+  2. 所有字段值一律使用 JSON 字符串（金额、数量、比例也用字符串，例如 "12.50"、"15%"），不要用 JSON 数字类型；字符串写在 value 键内。
   3. 金额：保留货币符号（若有）；数字与小数点按票面原样抄写（如 12.50、$8.00），不要四舍五入、不要自行换算币种。
   4. 小费/服务费（tip）：可能在单独一行、手写或印刷；识别 “Tip”“Gratuity”“Service charge”“Suggested tip” 等字样；手写小费按所见字符抄写；tip 不要并入 subtotal。
   5. 建议小费比例（suggested_tip_percent）：若票面印刷如 “15%”“18%”“20%” 等建议比例，填入该字段；无则 ""。
   6. 合计：优先以票面 printed 的 Subtotal / Tax / Tip / Total；若只能可靠识别 Total，其余金额字段可填 ""。
   7. 中英文混排时保留原文，不要翻译商家名或菜品名。
-  8. 商品明细（items）按可见行记录；看不清的行省略，不要编造行或金额。
-  9. 所有 schema 字段都必须出现；找不到的用 "" 或 []。
+  8. 商品明细（items）逐行枚举全部可见行，一行不漏；无法确认的行值填 ""，并在该行输出 "low_confidence": true；不要编造行。items 使用 total_price（该行合计金额）；若票面出现单价列，可另输出 unit_price 但 presence 标 uncertain；行内 item_date 仅票面明确出现时填，否则 ""。
+  9. 所有 schema 字段都必须出现；找不到的用 "" 或 []。payment_method / suggested_tip_percent 为低频字段，票面无则 not_present。
+  10. 字段存在性（presence）：文档中确实不存在的字段输出 "presence": "not_present"；尝试提取但不确定的输出 "presence": "uncertain"；正常提取输出 "presence": "present"。items 每行同样可带 presence/low_confidence。
+  11. 字段置信度：每个字段输出 0-1 的 "confidence" 数值（对提取正确性的自我评估；纯字符串字段值本身不变）。
 
   JSON 模板：
   ```json
@@ -31,8 +33,24 @@ schema:
   total: 总金额
   payment_method: 支付方式
   currency: 货币代码
+  transaction_type: 交易类型（餐饮/零售/加油等）
+  salesperson: 销售员/服务生姓名
   items:
     - description: 商品/服务描述
       quantity: 数量
-      unit_price: 单价
-      amount: 行金额
+      total_price: 该行合计金额（票面 Total/Amount 列）
+      item_date: 行日期
+  output_format:
+    receipt_number:
+      value: <票面原样字符串>
+      confidence: 0.95
+      presence: present
+    items:
+      - description:
+          value: <商品/服务描述>
+          confidence: 0.9
+          presence: present
+        quantity:
+          value: "1"
+          confidence: 0.9
+          presence: present

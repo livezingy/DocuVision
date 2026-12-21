@@ -91,6 +91,7 @@
     "backend/app/services/kie/KieManager.py": "kie",
     "backend/app/services/kie/__init__.py": "kie",
     "backend/app/services/kie/azure_schema.py": "kie",
+    "backend/app/services/kie/field_bbox.py": "kie",
     "backend/app/services/kie/field_merge.py": "kie",
     "backend/app/services/kie/field_validation.py": "kie",
     "backend/app/services/kie/kie_field_metrics.py": "kie",

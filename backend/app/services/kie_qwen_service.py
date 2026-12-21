@@ -10,7 +10,10 @@ import time
 from typing import Any, Dict, List, Optional
 
 from app.core.config import settings
-from app.services.kie.kie_field_metrics import (
+# P-KIE-P1 B5 (pack-phase123-v2): parallel v2 assembly at the real field
+# assembly point; v1 output contract unchanged (18 consumer files untouched).
+from app.services.kie.field_merge import normalize_v2  # noqa: E402 (additive wiring)
+from app.services.kie.kie_field_metrics import (  # noqa: E402 (additive wiring)
     compute_fill_confidence,
     count_meaningful_kie_fields,
 )
@@ -358,6 +361,11 @@ class QwenDocumentKIEService:
         )
         return {
             "fields": fields,
+            # P-KIE-P1 B5: parallel v2 assembly (text channel has page_text
+            # for the label-signal branch; image channel passes None).
+            "fields_v2": normalize_v2(
+                fields, document_type, page_text="\n".join(windows) if windows else None
+            ),
             "confidence_avg": compute_fill_confidence(fields, document_type),
             "items_count": _items_count_from_fields(fields),
             "metadata": {
@@ -458,6 +466,9 @@ class QwenDocumentKIEService:
         query_count = len(query_fields) if query_fields else 0
         return {
             "fields": fields,
+            # P-KIE-P1 B5: parallel v2 assembly; image channel (page_text
+            # None) degrades per the pack's honest-boundary caliber (P2-1).
+            "fields_v2": normalize_v2(fields, resolved_type),
             "confidence_avg": confidence_avg,
             "items_count": items_count,
             "metadata": {

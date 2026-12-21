@@ -261,5 +261,26 @@
  "test_webhook_service.py": {
   "kind": "full",
   "note": "Webhook delivery + T2 recon: finalize dual-capture (webhook task.completed <=> WS completed), succeeded alias gates, WS pinned frame (R-004)"
+ },
+ "test_bbox_backfill.py": {
+  "kind": "full"
+ },
+ "test_conservation.py": {
+  "kind": "full"
+ },
+ "test_invoice_schema_v2.py": {
+  "kind": "full"
+ },
+ "test_kie_fields_v2_wiring.py": {
+  "kind": "full"
+ },
+ "test_normalize_v2.py": {
+  "kind": "full"
+ },
+ "test_presence_resolver.py": {
+  "kind": "full"
+ },
+ "test_receipt_schema_v2.py": {
+  "kind": "full"
  }
 }

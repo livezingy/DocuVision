@@ -152,6 +152,43 @@ async def phase1_envelope_step(ctx: PipelineContext) -> None:
         if isinstance(kie_fields, dict) and kie_fields:
             view["fields"] = kie_fields
 
+        # P-KIE-P1 B5/B6 (pack-phase123-v2): fields_v2 is a NEW sibling node
+        # (view["fields"] v1 passthrough above stays untouched -- 18 consumer
+        # files zero-touch, T4). bbox backfill runs HERE at the envelope
+        # stage: build_view_layer has produced view elements and kie_step
+        # cannot see them (P1-2 sequencing fix). Accumulating per-page calls
+        # rely on backfill_bbox's keep-existing-bbox guard.
+        kie_fields_v2 = ctx["result"].get("kie_fields_v2")
+        if isinstance(kie_fields_v2, dict) and isinstance(
+            kie_fields_v2.get("fields"), dict
+        ):
+            from app.services.kie.field_bbox import (
+                backfill_bbox,
+                bbox_backfill_stats,
+            )
+
+            text_pages = ctx["result"].get("kie_text_first_pages") or {}
+            merged_v2 = kie_fields_v2
+            for view_page in view.get("pages", []):
+                if not isinstance(view_page, dict):
+                    continue
+                try:
+                    page_num = int(view_page.get("page_num", 1))
+                except (TypeError, ValueError):
+                    page_num = 1
+                merged_v2 = backfill_bbox(
+                    merged_v2,
+                    (
+                        view_page.get("elements", [])
+                        if isinstance(view_page.get("elements"), list)
+                        else []
+                    ),
+                    text_pages.get(page_num),
+                    page_number=page_num,
+                )
+            view["fields_v2"] = merged_v2
+            view["fields_v2_stats"] = bbox_backfill_stats(merged_v2)
+
         ctx["phase1_view"] = view
 
         # 5. Build quality layer
@@ -303,6 +340,12 @@ async def phase1_envelope_step(ctx: PipelineContext) -> None:
             "view": view,
             "quality": quality,
         }
+
+        # P-KIE-P1 B4 (pack-phase123-v2): conservation list at the envelope
+        # top level (F2 validation-panel data source; absent -> panel hidden).
+        conservation = ctx["result"].get("kie_validation_conservation")
+        if isinstance(conservation, list) and conservation:
+            envelope_dict["validation_conservation"] = conservation
 
         # Figure crop export (GLM trial P0-2): attach the public figures dict
         # (crop URLs + split warnings) to the envelope. JobEnvelope.figures

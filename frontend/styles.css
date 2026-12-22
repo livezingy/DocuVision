@@ -3138,3 +3138,138 @@ body.show-analysis .analyzed-region {
     user-select: none;
 }
 
+
+/* ========================================
+   P-KIE-P2 UI-Polish (pack-polish-v1): P2 stat pills / P5 overlay legend /
+   P8 review-list warning state / P4 compact export links
+   ======================================== */
+
+/* P2: three-pill KIE summary (green present / gray not present / cyan mean conf) */
+.kie-stat-pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.kie-stat-pill {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.kie-stat-pill--green {
+    background: rgba(34, 197, 94, 0.12);
+    color: var(--success-600, #16a34a);
+}
+
+.kie-stat-pill--gray {
+    background: var(--bg-tertiary);
+    color: var(--text-tertiary);
+}
+
+.kie-stat-pill--cyan {
+    background: rgba(6, 182, 212, 0.12);
+    color: #0891b2;
+}
+
+.kie-stat-pill--red {
+    background: rgba(244, 63, 94, 0.12);
+    color: var(--danger-600, #e11d48);
+}
+
+.kie-stat-count {
+    font-size: 0.75rem;
+    color: var(--text-tertiary);
+}
+
+/* P5: overlay color-dot legend (Field pink / Line items teal), preview corner */
+.overlay-legend {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    display: flex;
+    gap: 12px;
+    padding: 4px 10px;
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    font-size: 0.7rem;
+    color: var(--text-secondary);
+    pointer-events: none;
+    z-index: 5;
+}
+
+.overlay-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.overlay-legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.overlay-legend-dot--field {
+    background: #f43f5e;
+}
+
+.overlay-legend-dot--items {
+    background: #10b981;
+}
+
+/* P8: Review List warning state (N flagged > 0) */
+.kie-footer-btn.kie-review-btn--warn {
+    background: var(--warning-400);
+    border-color: var(--warning-600);
+    color: #1f2937;
+}
+
+.kie-footer-btn.kie-review-btn--warn strong {
+    font-weight: 700;
+}
+
+/* P4: compact single-line export links (replaces the 5-card grid) */
+.export-section--compact {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+}
+
+.export-section--compact .export-title {
+    margin-bottom: 0;
+}
+
+.export-btn--link {
+    display: inline;
+    flex-direction: row;
+    padding: 0;
+    background: none;
+    border: none;
+    color: var(--primary-500, #3b82f6);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.export-btn--link svg {
+    display: none;
+}
+
+.export-btn--link:hover {
+    background: none;
+    color: var(--primary-600, #2563eb);
+}
+
+.export-link-sep {
+    color: var(--text-tertiary);
+    font-size: 0.75rem;
+}

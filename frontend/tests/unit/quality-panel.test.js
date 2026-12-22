@@ -53,6 +53,39 @@ describe('renderQualityPanelPro KIE gating (P-007)', () => {
         expect(panel.textContent).toContain('KIE fields: 12');
     });
 
+    it('P2 (pack-polish): enhanced v2 result renders three stat pills instead of the text line', () => {
+        const panel = document.getElementById('qualityPanel');
+        renderQualityPanelPro(makeResult({
+            kie_attempted: true,
+            kie_stage: 'completed',
+            kie_confidence_source: 'qwen2.5-vl',
+            kie_confidence_avg: 0.873,
+            kie_fields_count: 5,
+        }, {
+            view: {
+                tables: [],
+                fields_v2: {
+                    schema_version: 2,
+                    doc_type: 'invoice',
+                    fields: {
+                        total: { value: '$110', confidence: 0.95, presence: 'present' },
+                        invoice_number: { value: 'INV-100', confidence: 0.7, presence: 'present' },
+                        payment_terms: { value: '', confidence: 0, presence: 'not_present' },
+                        items: { value: [{ description: { value: 'W', presence: 'present' } }], presence: 'present' },
+                    },
+                },
+            },
+        }));
+        expect(panel.classList.contains('hidden')).toBe(false);
+        expect(panel.textContent).toContain('2 present');
+        expect(panel.textContent).toContain('1 not present');
+        // mean = (0.95 + 0.7) / 2 = 0.825 -> 83%
+        expect(panel.textContent).toContain('mean conf 83%');
+        expect(panel.textContent).toContain('3 fields'); // top-level scalar fields, items excluded
+        expect(panel.textContent).not.toContain('KIE confidence:');
+        expect(panel.querySelector('.kie-stat-pill--cyan')).not.toBeNull();
+    });
+
     it('KIE runtime_error: no summary lines but the warning block stays', () => {
         const panel = document.getElementById('qualityPanel');
         renderQualityPanelPro(makeResult({

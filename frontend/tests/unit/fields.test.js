@@ -12,12 +12,15 @@ import {
     RECEIPT_FIELD_ORDER,
     INVOICE_LINE_COLUMNS,
     RECEIPT_LINE_COLUMNS,
+    FIELD_LABELS,
     isEnhancedFieldsResult,
     orderedFieldNames,
     lineColumnsForDocType,
     describeFieldState,
     renderFieldCard,
     renderLineItems,
+    aggregateFieldStats,
+    fieldLabelFor,
     initResultPanelsFields,
     updateContentFields,
 } from '../../modules/result-panels/fields.js';
@@ -103,12 +106,18 @@ describe('field state bands (A.5)', () => {
 });
 
 describe('renderFieldCard', () => {
-    it('renders uppercase name and green badge for a high-confidence field', () => {
-        const html = renderFieldCard('invoice_number', { value: 'INV-100', confidence: 0.95, presence: 'present' }, 3);
-        expect(html).toContain('INVOICE_NUMBER');
+    it('renders friendly label (P7) and green badge for a high-confidence field', () => {
+        const html = renderFieldCard('invoice_number', { value: 'INV-100', confidence: 0.95, presence: 'present' }, 3, 'invoice');
+        expect(html).toContain('Invoice Number');
+        expect(html).not.toContain('INVOICE_NUMBER');
         expect(html).toContain('INV-100');
         expect(html).toContain('kie-field-badge--green');
         expect(html).toContain('data-field-index="3"');
+    });
+
+    it('falls back to the raw name when no docType is given (legacy call sites)', () => {
+        const html = renderFieldCard('invoice_number', { value: 'INV-100', confidence: 0.95, presence: 'present' }, 3);
+        expect(html).toContain('invoice_number');
     });
 
     it('renders not_present card with the full tooltip and state note', () => {
@@ -177,8 +186,8 @@ describe('renderLineItems', () => {
     it('renders invoice columns in order from items.value rows', () => {
         const result = makeInvoiceResult();
         const html = renderLineItems(result.view.fields_v2.fields, 'invoice', result.quality);
-        const posDesc = html.indexOf('DESCRIPTION');
-        const posAmount = html.indexOf('AMOUNT');
+        const posDesc = html.indexOf('Description');
+        const posAmount = html.indexOf('Amount');
         expect(posDesc).toBeGreaterThan(-1);
         expect(posAmount).toBeGreaterThan(posDesc);
         expect(html).toContain('Widget');
@@ -193,8 +202,8 @@ describe('renderLineItems', () => {
             },
         };
         const html = renderLineItems(fields, 'receipt', { kie_items_count: 1 });
-        expect(html).toContain('TOTAL PRICE');
-        expect(html).not.toContain('UNIT PRICE');
+        expect(html).toContain('Total Price');
+        expect(html).not.toContain('Unit Price');
         expect(html).toContain('Coffee');
     });
 
@@ -254,5 +263,60 @@ describe('updateContentFields DOM', () => {
         });
         expect(document.getElementById('kieV2Panels').classList.contains('hidden')).toBe(true);
         expect(document.getElementById('contentFieldsList').classList.contains('hidden')).toBe(false);
+    });
+});
+
+describe('aggregateFieldStats (P2, B3-aligned)', () => {
+    it('counts present/not_present over top-level scalar fields; uncertain only in total', () => {
+        const stats = aggregateFieldStats(makeInvoiceResult().view.fields_v2.fields);
+        // present: total / invoice_number / tax_total; not_present: payment_terms;
+        // uncertain_field counts only toward total; items excluded everywhere.
+        expect(stats.present).toBe(3);
+        expect(stats.notPresent).toBe(1);
+        expect(stats.total).toBe(5);
+    });
+
+    it('meanConfidence = arithmetic mean over present fields with numeric confidence', () => {
+        const stats = aggregateFieldStats(makeInvoiceResult().view.fields_v2.fields);
+        // (0.95 + 0.6 + 0.59) / 3
+        expect(stats.meanConfidence).toBeCloseTo((0.95 + 0.6 + 0.59) / 3, 10);
+        // uncertain_field.confidence (0.5) must NOT feed the mean.
+        expect(stats.meanConfidence).toBeGreaterThan(0.6);
+    });
+
+    it('null mean when no present field carries a numeric confidence; empty/absent fields -> zeros', () => {
+        const noConf = aggregateFieldStats({
+            a: { value: 'x', presence: 'present', confidence: null },
+            b: { value: '', presence: 'not_present', confidence: 0 },
+        });
+        expect(noConf.meanConfidence).toBeNull();
+        expect(noConf.present).toBe(1);
+        expect(noConf.notPresent).toBe(1);
+        expect(aggregateFieldStats(null)).toEqual({ present: 0, notPresent: 0, total: 0, meanConfidence: null });
+        expect(aggregateFieldStats({ items: { value: [] } })).toEqual({ present: 0, notPresent: 0, total: 0, meanConfidence: null });
+    });
+});
+
+describe('FIELD_LABELS / fieldLabelFor (P7)', () => {
+    it('domain maps are complete: invoice 23 keys, receipt 14 keys, FIELD_ORDER-aligned', () => {
+        expect(Object.keys(FIELD_LABELS.invoice)).toHaveLength(23);
+        expect(Object.keys(FIELD_LABELS.receipt)).toHaveLength(14);
+        for (const name of INVOICE_FIELD_ORDER) expect(FIELD_LABELS.invoice[name]).toBeTruthy();
+        for (const name of RECEIPT_FIELD_ORDER) expect(FIELD_LABELS.receipt[name]).toBeTruthy();
+    });
+
+    it('resolves friendly names, then field description, then the raw name', () => {
+        expect(fieldLabelFor('invoice_number', 'invoice', {})).toBe('Invoice Number');
+        expect(fieldLabelFor('salesperson', 'receipt', {})).toBe('Salesperson');
+        expect(fieldLabelFor('merchant_x', 'invoice', { description: 'Custom Desc' })).toBe('Custom Desc');
+        expect(fieldLabelFor('merchant_x', 'invoice', { description: '  ' })).toBe('merchant_x');
+        expect(fieldLabelFor('merchant_x', 'other_domain', {})).toBe('merchant_x');
+    });
+
+    it('updateContentFields renders friendly names on cards (P7 DOM)', () => {
+        setupFieldsDom();
+        updateContentFields(makeInvoiceResult());
+        const card = document.querySelector('#contentFieldsV2 .kie-field-card[data-field-name="invoice_number"]');
+        expect(card.textContent).toContain('Invoice Number');
     });
 });

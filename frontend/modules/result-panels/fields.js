@@ -9,6 +9,14 @@
  *   view.fields_v2.fields.items.value = [{col:{value,confidence,presence}}]
  * Row-count yellow dot = fields.items.value.length !== quality.kie_items_count (review-05 P1-4);
  * field order is hardcoded per domain (review-05 P2-1; fields_v2.fields is model-order dict).
+ *
+ * P2 stat-pill aggregation criteria (aligned with backend field_merge.py B3 functions,
+ * which are defined but NOT wired into fields_v2_stats — pack-polish §0 correction):
+ *   present / not_present counts and mean confidence mirror
+ *   field_merge.presence_counts (:343) / mean_present_confidence (:357);
+ *   fields count = top-level scalar fields (items excluded, FIELD_ORDER-consistent).
+ * If the backend wires presence stats into fields_v2_stats later, switch the data
+ * source here (small change; tracked as a pending note in the polish trace).
  */
 import { escapeHtml } from '../utils/dom.js';
 
@@ -31,19 +39,78 @@ export const RECEIPT_FIELD_ORDER = [
 ];
 
 export const INVOICE_LINE_COLUMNS = [
-    { key: 'description', label: 'DESCRIPTION' },
-    { key: 'quantity', label: 'QTY' },
-    { key: 'unit', label: 'UNIT' },
-    { key: 'unit_price', label: 'UNIT PRICE' },
-    { key: 'tax', label: 'TAX' },
-    { key: 'amount', label: 'AMOUNT' },
+    { key: 'description', label: 'Description' },
+    { key: 'quantity', label: 'Qty' },
+    { key: 'unit', label: 'Unit' },
+    { key: 'unit_price', label: 'Unit Price' },
+    { key: 'tax', label: 'Tax' },
+    { key: 'amount', label: 'Amount' },
 ];
 
 export const RECEIPT_LINE_COLUMNS = [
-    { key: 'description', label: 'DESCRIPTION' },
-    { key: 'quantity', label: 'QTY' },
-    { key: 'total_price', label: 'TOTAL PRICE' },
+    { key: 'description', label: 'Description' },
+    { key: 'quantity', label: 'Qty' },
+    { key: 'total_price', label: 'Total Price' },
 ];
+
+/**
+ * P7 (pack-polish): customer-facing friendly names, one-shot per domain; keys are
+ * FIELD_ORDER-aligned. Runtime extended fields (query_fields) fall back to the
+ * field's own `description`, then the raw snake_case name.
+ */
+export const FIELD_LABELS = {
+    invoice: {
+        invoice_number: 'Invoice Number',
+        invoice_date: 'Invoice Date',
+        due_date: 'Due Date',
+        seller_name: 'Seller Name',
+        seller_address: 'Seller Address',
+        seller_tax_id: 'Seller Tax ID',
+        buyer_name: 'Buyer Name',
+        buyer_address: 'Buyer Address',
+        buyer_tax_id: 'Buyer Tax ID',
+        currency: 'Currency',
+        subtotal: 'Subtotal',
+        tax_total: 'Tax Total',
+        total: 'Total',
+        amount_due: 'Amount Due',
+        payment_terms: 'Payment Terms',
+        purchase_order: 'Purchase Order',
+        previous_unpaid_balance: 'Previous Unpaid Balance',
+        remittance_address: 'Remittance Address',
+        billing_address: 'Billing Address',
+        shipping_address: 'Shipping Address',
+        service_address: 'Service Address',
+        service_start_date: 'Service Start Date',
+        service_end_date: 'Service End Date',
+    },
+    receipt: {
+        receipt_number: 'Receipt Number',
+        receipt_date: 'Receipt Date',
+        merchant_name: 'Merchant Name',
+        merchant_address: 'Merchant Address',
+        merchant_phone: 'Merchant Phone',
+        subtotal: 'Subtotal',
+        tax: 'Tax',
+        tip: 'Tip',
+        suggested_tip_percent: 'Suggested Tip %',
+        total: 'Total',
+        payment_method: 'Payment Method',
+        currency: 'Currency',
+        transaction_type: 'Transaction Type',
+        salesperson: 'Salesperson',
+    },
+};
+
+/** Friendly display name: domain map -> field description (extended fields) -> raw name. */
+export function fieldLabelFor(name, docType, field) {
+    const dt = String(docType || '').toLowerCase();
+    const map = FIELD_LABELS[dt];
+    if (map && map[name]) return map[name];
+    const description = field && typeof field === 'object' ? field.description : null;
+    if (typeof description === 'string' && description.trim() !== '') return description.trim();
+    return String(name);
+}
 
 let highlightResultItem = function () {};
 
@@ -96,8 +163,45 @@ export function orderedFieldNames(fields, docType) {
     return ordered;
 }
 
-/** Resolve the visual band/badge for one field_v2 entry (A.5). */
-export function describeFieldState(field) {
+/**
+ * P2 frontend aggregation over fields_v2.fields (see module header for criteria).
+ * Mirrors backend field_merge.py presence_counts / mean_present_confidence: only
+ * presence === 'present' feeds the confidence mean; 'uncertain' counts toward the
+ * total but neither pill.
+ */
+export function aggregateFieldStats(fields) {
+    const source = (fields && typeof fields === 'object') ? fields : {};
+    let present = 0;
+    let notPresent = 0;
+    let total = 0;
+    let confSum = 0;
+    let confCount = 0;
+    for (const [name, field] of Object.entries(source)) {
+        if (name === 'items' || !field || typeof field !== 'object') continue;
+        total += 1;
+        const presence = String(field.presence || 'present');
+        if (presence === 'present') {
+            present += 1;
+            // Mirror backend mean_present_confidence: only real numbers feed the mean
+            // (null / '' / non-numeric are excluded, Number(null)=0 must not count).
+            const rawConf = field.confidence;
+            if (rawConf != null && rawConf !== '' && Number.isFinite(Number(rawConf))) {
+                confSum += Number(rawConf);
+                confCount += 1;
+            }
+        } else if (presence === 'not_present') {
+            notPresent += 1;
+        }
+    }
+    return {
+        present,
+        notPresent,
+        total,
+        meanConfidence: confCount ? confSum / confCount : null,
+    };
+}
+
+/** Resolve the visual band/badge for one field_v2 entry (A.5). */export function describeFieldState(field) {
     const f = (field && typeof field === 'object') ? field : {};
     const presence = String(f.presence || 'present');
     const rawConf = f.confidence;
@@ -145,17 +249,19 @@ export function describeFieldState(field) {
     return { presence, badgeClass: 'red', badgeText: pct, cardClass: 'present', note: '', tooltip: '' };
 }
 
-/** HTML of one enhanced field card; idx = index in fields_v2.fields object key order (overlay id). */
-export function renderFieldCard(name, field, idx) {
+/** HTML of one enhanced field card; idx = index in fields_v2.fields object key order (overlay id).
+ * docType is optional (P7): when given, the header shows the friendly label. */
+export function renderFieldCard(name, field, idx, docType) {
     const state = describeFieldState(field);
     const rawValue = field && field.value != null ? field.value : '';
     const valueText = Array.isArray(rawValue) ? '' : String(rawValue);
     const shown = valueText || '—';
     const titleAttr = state.tooltip ? ` title="${escapeHtml(state.tooltip)}"` : '';
+    const displayLabel = fieldLabelFor(name, docType, field);
     let html = `<div class="kie-field-card kie-field-card--enhanced kie-field-card--${state.cardClass}"`
         + ` data-field-index="${idx}" data-field-name="${escapeHtml(name)}"${titleAttr}>`;
     html += '<div class="kie-field-card-header">';
-    html += `<span class="kie-field-name">${escapeHtml(String(name).toUpperCase())}</span>`;
+    html += `<span class="kie-field-name">${escapeHtml(displayLabel)}</span>`;
     html += `<span class="kie-field-badge kie-field-badge--${state.badgeClass}">${escapeHtml(state.badgeText)}</span>`;
     html += '</div>';
     html += `<div class="kie-field-value">${escapeHtml(shown)}</div>`;
@@ -233,7 +339,7 @@ export function updateContentFields(result) {
 
     fieldsHost.innerHTML = names.map((name) => {
         const idx = objectOrder.indexOf(name);
-        return renderFieldCard(name, fields[name], idx);
+        return renderFieldCard(name, fields[name], idx, docType);
     }).join('') || '<div class="empty-state">No fields</div>';
     itemsHost.innerHTML = renderLineItems(fields, docType, result.quality);
 

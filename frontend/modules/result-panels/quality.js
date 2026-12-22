@@ -1,8 +1,31 @@
 /**
  * Quality / mapped-rows panels (v1.8.3 B3) - result-panels sub-module (D9).
  * Moved verbatim from app.js; only imports the utils whitelist.
+ *
+ * P2 (pack-polish): on schema_version:2 enhanced results (invoice/receipt) the KIE
+ * summary line renders as three stat pills (N present / M not present / mean conf)
+ * aggregated from fields_v2.fields by fields.js::aggregateFieldStats; the legacy
+ * `KIE confidence / KIE fields` text stays for every non-enhanced result.
  */
 import { escapeHtml } from '../utils/dom.js';
+import { aggregateFieldStats, isEnhancedFieldsResult, FIELD_CONF_HIGH, FIELD_CONF_LOW } from './fields.js';
+
+/** P2 stat pills: green present / gray not present / cyan mean conf (red below FIELD_CONF_LOW). */
+function renderKieStatPills(result) {
+    const fields = result?.view?.fields_v2?.fields;
+    const stats = aggregateFieldStats(fields);
+    const mean = stats.meanConfidence;
+    const meanPct = mean == null ? '—' : `${Math.round(mean * 100)}%`;
+    let meanClass = 'kie-stat-pill--cyan';
+    if (mean != null && mean < FIELD_CONF_LOW) meanClass = 'kie-stat-pill--red';
+    else if (mean != null && mean >= FIELD_CONF_HIGH) meanClass = 'kie-stat-pill--green';
+    return `<div class="quality-score kie-stat-pills">`
+        + `<span class="kie-stat-pill kie-stat-pill--green">${stats.present} present</span>`
+        + `<span class="kie-stat-pill kie-stat-pill--gray">${stats.notPresent} not present</span>`
+        + `<span class="kie-stat-pill ${meanClass}">mean conf ${meanPct}</span>`
+        + `<span class="kie-stat-count">${stats.total} fields</span>`
+        + `</div>`;
+}
 
 /**
  * Render quality / warnings for Pro results
@@ -47,7 +70,9 @@ export function renderQualityPanelPro(result) {
     }
 
     const summaryParts = [];
-    if (hasKieConfidence) {
+    if (hasKieConfidence && isEnhancedFieldsResult(result)) {
+        summaryParts.push(renderKieStatPills(result));
+    } else if (hasKieConfidence) {
         const kieScore = quality.kie_confidence_avg != null
             ? `${Math.round(quality.kie_confidence_avg * 100)}%`
             : '—';

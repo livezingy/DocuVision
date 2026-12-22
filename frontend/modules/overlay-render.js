@@ -130,6 +130,7 @@ function buildDocumentPreviewHtml(imageUrl) {
                 <svg id="annotationSvgOverlay"
                      style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;"
                      preserveAspectRatio="none"></svg>
+                <div class="overlay-legend" aria-hidden="true"><span class="overlay-legend-item"><span class="overlay-legend-dot overlay-legend-dot--field"></span>Field</span><span class="overlay-legend-item"><span class="overlay-legend-dot overlay-legend-dot--items"></span>Line items</span></div>
             </div>
         </div>`;
 }
@@ -292,7 +293,9 @@ function appendFieldAnnotationRect(svg, name, field, idx, box) {
         content: valueText,
         displayContent: valueText.length > 100 ? valueText.substring(0, 100) + '...' : valueText,
         bbox: `${box.x1.toFixed(0)}, ${box.y1.toFixed(0)}, ${box.w.toFixed(0)} × ${box.h.toFixed(0)}`,
-        confidence: Number.isFinite(conf) ? conf * 100 : 0,
+        // P3 (pack-polish): real confidence (null -> tooltip '—', never a fake 0.0%) + three-state presence.
+        confidence: Number.isFinite(conf) ? conf * 100 : null,
+        presence: String((field && field.presence) || 'present'),
     });
     rect.style.pointerEvents = 'auto';
     rect.style.cursor = 'pointer';

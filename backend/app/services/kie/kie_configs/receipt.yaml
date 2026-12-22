@@ -16,6 +16,7 @@ prompt_template: |
   9. 所有 schema 字段都必须出现；找不到的用 "" 或 []。payment_method / suggested_tip_percent 为低频字段，票面无则 not_present。
   10. 字段存在性（presence）：文档中确实不存在的字段输出 "presence": "not_present"；尝试提取但不确定的输出 "presence": "uncertain"；正常提取输出 "presence": "present"。items 每行同样可带 presence/low_confidence。
   11. 字段置信度：每个字段输出 0-1 的 "confidence" 数值（对提取正确性的自我评估；纯字符串字段值本身不变）。
+  12. receipt_number：票面没有收据/小票编号时填 ""，禁止编造（不得把商家名、电话、日期或合计当编号填入）；merchant_name 与 receipt_number 不得串位——商家名只能进 merchant_name，编号类字段只填票面明确标注为 No. / Receipt # 的值。
 
   JSON 模板：
   ```json

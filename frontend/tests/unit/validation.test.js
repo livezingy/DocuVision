@@ -33,6 +33,20 @@ describe('validation data helpers', () => {
         expect(validationList({ validation_conservation: 'x' })).toEqual([]);
     });
 
+    it('validationList falls back across the three shapes (P1 pack-polish)', () => {
+        const rows = makeConservation();
+        // shape 2: task-result real shape (kie.py:359 key)
+        expect(validationList({ kie_validation_conservation: rows })).toEqual(rows);
+        // shape 3: metadata.validation_conservation
+        expect(validationList({ metadata: { validation_conservation: rows } })).toEqual(rows);
+        // shape 1 wins when present (envelope top-level)
+        const top = [{ equation: 'top', passed: true }];
+        expect(validationList({ validation_conservation: top, kie_validation_conservation: rows })).toEqual(top);
+        // all shapes missing/empty -> []
+        expect(validationList({ metadata: {} })).toEqual([]);
+        expect(validationList({ kie_validation_conservation: 'x', metadata: { validation_conservation: null } })).toEqual([]);
+    });
+
     it('countFlaggedValidation counts only passed === false rows', () => {
         expect(countFlaggedValidation({ validation_conservation: makeConservation() })).toBe(1);
         expect(countFlaggedValidation({ validation_conservation: [{ passed: true }, { passed: false }, { passed: false }] })).toBe(2);
@@ -91,6 +105,21 @@ describe('updateContentValidation DOM', () => {
         btn = document.getElementById('btnReviewList');
         expect(btn.textContent).toBe('Review List (0 flagged)');
         expect(btn.disabled).toBe(true);
+    });
+
+    it('P8 warning state: flagged>0 -> warn class + bolded count', () => {
+        updateContentValidation({ validation_conservation: makeConservation() });
+        const btn = document.getElementById('btnReviewList');
+        expect(btn.classList.contains('kie-review-btn--warn')).toBe(true);
+        expect(btn.querySelector('strong')?.textContent).toBe('1');
+        expect(btn.textContent).toBe('Review List (1 flagged)');
+    });
+
+    it('P8 plain state: flagged=0 -> no warn class, no bold', () => {
+        updateContentValidation({ validation_conservation: [{ equation: 'ok', passed: true }] });
+        const btn = document.getElementById('btnReviewList');
+        expect(btn.classList.contains('kie-review-btn--warn')).toBe(false);
+        expect(btn.querySelector('strong')).toBeNull();
     });
 
     it('clicking Review List opens the reviews nav tab (HITL bridge)', () => {

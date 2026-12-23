@@ -1,18 +1,18 @@
 # DocuVision Pro backend — base Python dependencies (CPU-safe subset).
 #
-# Python: 3.10–3.11 recommended for Paddle 3.3.x.
+# Python: 3.10 or 3.11 (Pillow==10.2.0 has no cp312+ wheel; Paddle 3.3.x supports 3.10-3.11).
 #
 # =============================================================================
 # Pro GPU (Cloud Studio) — do NOT pip install torch from this file on GPU.
-# Use the split stack below.
+# Use the split stack below (GPU torch FIRST so accelerate cannot pull CPU torch).
 #
 #   python3 -m venv ~/docuvision_env && source ~/docuvision_env/bin/activate
 #   cd backend
 #   ./install_pro_gpu.sh
 #
 # Manual equivalent:
-#   1. pip install -r requirements.txt
-#   2. pip install -r requirements-gpu-torch.txt
+#   1. pip install -r requirements-gpu-torch.txt
+#   2. pip install -r requirements.txt
 #   3. pip install paddlepaddle-gpu==3.3.0 \
 #        -i https://www.paddlepaddle.org.cn/packages/stable/cu129/
 #   4. pip install paddleocr==3.3.2 "paddlex[ocr]==3.3.12"
@@ -20,15 +20,33 @@
 #   6. cp -n .env.cloud .env
 #   7. source ./env_pro_gpu.sh && DEBUG_MODE=false python run.py   # optional; auto via venv hook + run.py
 #
-# Notes:
+#   ModelScope DSW (A10 24G) variant: use ./install_pro_gpu_modelscope.sh instead —
+#   dependency set IDENTICAL; switches pip to in-region mirrors (torch installed
+#   directly from the PyPI mirror, bypassing download.pytorch.org), apt-installs
+#   bare-container system libs (libgl1 / libglib2.0-0 / libzbar0 / poppler-utils),
+#   and pins PIP_CACHE_DIR to the persistent volume (/mnt/workspace).
+#
+# Notes (pin drift guards, verified on the A10 Cloud Studio stack):
 #   - paddlepaddle-gpu 3.3.0 GPU wheel is cu129-only on the official index.
-#   - torch/torchvision use cu124 wheels (requirements-gpu-torch.txt); nvidia 12.9 re-pin
-#     (requirements-gpu-nvidia.txt) avoids libnvJitLink / libcusparse conflicts.
-#   - requirements-gpu-nvidia.txt includes nvidia-cusparselt-cu12 (libcusparseLt).
+#   - torch==2.6.0 / torchvision==0.21.0 use cu124 wheels (requirements-gpu-torch.txt);
+#     requirements-gpu-nvidia.txt pins nvidia-cusparselt-cu12==0.6.2 (torch's pin, overriding
+#     Paddle cu129's 0.7.1) to keep libcusparseLt consistent at runtime.
+#   - Pillow==10.2.0 / numpy<2 are deliberate base pins: reportlab 5.1.2+ requires Pillow>=13,
+#     pdfplumber 0.11.10+ requires Pillow>=12.2, opencv-python 5.x requires numpy>=2 —
+#     hence the upper bounds below.
+#   - transformers<5: Qwen2.5-VL KIE uses the 4.x AutoProcessor / Qwen2_5_VLForConditionalGeneration
+#     API; transformers 5.x requires huggingface-hub>=2.4 and breaks that stack.
+#   - matplotlib>=3.8,<3.10: 3.5.3 has no cp311 wheel and needs a source build.
+#   - langchain removed: zero imports in the codebase and langchain-core<0.2 is yanked on PyPI.
 #   - LD_LIBRARY_PATH: auto on venv activate (install_pro_gpu.sh) and in run.py / pytest.
 #   - Manual: source backend/env_pro_gpu.sh only if activate hook missing.
 #   - KIE warmup: see .env.cloud (DOCUVISION_KIE_WARMUP=1).
 #   - Cloud validation: docs/architecture/CLOUD_VALIDATION.md
+#   - Models are NOT pip-installed: Qwen2.5-VL KIE loads from a local path
+#     (DOCUVISION_KIE_QWEN_MODEL_ID; fail-fast with download instructions if missing);
+#     PaddleX weights auto-download on first analysis into PADDLE_PDX_CACHE_HOME
+#     (default ~/.paddlex — on ephemeral cloud instances point
+#     DOCUVISION_PADDLE_PDX_CACHE_HOME at a persistent volume, e.g. /mnt/workspace).
 # =============================================================================
 
 # ============================================
@@ -46,8 +64,8 @@ httpx>=0.24.0,<0.28.0
 # PDF Processing
 # ============================================
 pypdfium2>=5,<6
-# R-005: verified on reportlab 5.1.0 (green suite ran on that version).
-reportlab>=5.0,<6
+# R-005: verified on reportlab 5.1.0 (5.1.2+ requires Pillow>=13, incompatible with Pillow==10.2.0).
+reportlab==5.1.0
 pdf2image==1.17.0
 pypdf==3.17.4
 
@@ -65,7 +83,6 @@ ruamel.yaml==0.18.6
 ujson==5.10.0
 aistudio-sdk>=0.3.5
 modelscope>=1.28.0
-langchain==0.1.0
 PyYAML==6.0.2
 
 # ============================================
@@ -78,19 +95,23 @@ lxml==5.1.0
 # Barcode / QR (system libzbar required)
 # ============================================
 pyzbar==0.1.9
-opencv-python>=4.8.0
+# 5.x requires numpy>=2 on Python>=3.9; base pin is numpy<2.
+opencv-python>=4.8.0,<5.0.0
 
 # ============================================
 # KIE — Qwen2.5-VL (transformers; torch in requirements-gpu-torch.txt)
 # ============================================
-transformers>=4.45.0
-accelerate>=0.26.0
+# Qwen2.5-VL KIE targets the 4.x API; 5.x requires huggingface-hub>=2.4.
+transformers>=4.45.0,<5.0.0
+# 1.x requires torch>=2.6 / Python>=3.11; 0.34.2 works with both 3.10 and GPU torch 2.6.0.
+accelerate>=0.26.0,<1.0.0
 
 # ============================================
 # Shared core (table_column_mapping / pdf_text_utils)
 # ============================================
 -e ../packages/docuvision-core
-pdfplumber>=0.11.0
+# 0.11.10+ requires Pillow>=12.2, incompatible with Pillow==10.2.0.
+pdfplumber>=0.11.0,<0.11.10
 
 # ============================================
 # Data Processing & Export
@@ -112,7 +133,8 @@ python-dotenv==1.0.0
 pydantic==2.5.3
 pydantic-settings==2.1.0
 loguru==0.7.2
-matplotlib==3.5.3
+# 3.5.3 has no cp311 wheel (source build fails on clean GPU instances).
+matplotlib>=3.8.0,<3.10.0
 matplotlib-inline==0.1.6
 
 # ============================================

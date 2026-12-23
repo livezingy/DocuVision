@@ -1820,6 +1820,28 @@ body.show-analysis .analyzed-region {
     height: 14px;
 }
 
+/* P12 (pack-p2b-v1): locate button on enhanced field cards (present fields
+   with bbox regions only) -- scrolls the preview to the box and flashes it. */
+.kie-field-locate {
+    margin-left: auto;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-primary);
+    color: var(--text-tertiary);
+    border-radius: var(--radius-sm);
+    width: 20px;
+    height: 20px;
+    line-height: 1;
+    font-size: 0.75rem;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.kie-field-locate:hover {
+    color: var(--accent, #6366f1);
+    border-color: var(--accent, #6366f1);
+}
+
 .kie-field-card-value {
     font-size: 0.9375rem;
     font-weight: 500;
@@ -2564,6 +2586,17 @@ body.show-analysis .analyzed-region {
     filter: drop-shadow(0 0 4px rgba(99,102,241,0.8));
 }
 
+/* P12 (pack-p2b-v1): transient flash on the field box targeted by the
+   field-card locate button. */
+@keyframes svgFieldFlash {
+    0%, 100% { filter: none; }
+    25%, 75% { filter: drop-shadow(0 0 8px rgba(99,102,241,1)); }
+}
+
+.svg-field-flash {
+    animation: svgFieldFlash 0.9s ease-in-out 2;
+}
+
 .annotation-overlay {
     position: absolute;
     border: 2px solid;
@@ -3133,10 +3166,8 @@ body.show-analysis .analyzed-region {
     cursor: not-allowed;
 }
 
-.svg-field-label {
-    pointer-events: none;
-    user-select: none;
-}
+/* P16a (pack-p2b-v1): .svg-field-label removed with the always-on field
+   box labels -- the hover tooltip is the single information channel. */
 
 
 /* ========================================

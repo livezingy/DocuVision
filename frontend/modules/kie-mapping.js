@@ -359,7 +359,9 @@ export function updateContentFields(result) {
         }
     } else {
         if (meta.confidence_avg != null && !Number.isNaN(Number(meta.confidence_avg))) {
-            metaBits.push('Avg confidence ' + Number(meta.confidence_avg).toFixed(2));
+            // P10 (pack-p2b-v1): this value is the fill-rate heuristic
+            // (compute_fill_confidence), not a model confidence.
+            metaBits.push('Field fill rate ' + Number(meta.confidence_avg).toFixed(2));
         }
         if (meta.items_count != null) {
             metaBits.push('Line items ' + String(meta.items_count));

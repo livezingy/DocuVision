@@ -143,3 +143,58 @@ def test_mean_present_confidence() -> None:
     # only present fields averaged: (0.9 + 0.8) / 2 = 0.85
     assert mean_present_confidence(out) == 0.85
     assert mean_present_confidence({"invoice_number": ""}) is None
+
+
+# ---------------------------------------------------------------------------
+# P11c (pack-p2b-v1 §0.5 Q2): word-face normalization. Full-match
+# (case-insensitive) vocabulary {"not_present", "none", "n/a", "n-a",
+# "unknown"} collapses to "" + presence=not_present, overriding a
+# model-claimed "present"; punctuation variants pass through untouched.
+
+def test_word_face_values_collapsed_to_not_present_p11() -> None:
+    raw = {
+        "tip": {"value": "not_present", "confidence": 0.3, "presence": "present"},
+        "payment_method": "N/A",
+        "note": {"value": "None", "confidence": 0.9},
+        "salesperson": {"value": "unknown", "confidence": 0.8, "presence": "present"},
+    }
+    fields = normalize_v2(raw, "receipt")["fields"]
+    for name in ("tip", "payment_method", "note", "salesperson"):
+        assert fields[name]["value"] == ""
+        assert fields[name]["presence"] == PRESENCE_NOT_PRESENT
+
+
+def test_word_face_punctuation_variant_passes_through_p11() -> None:
+    # "n/a." is deliberately NOT in the vocabulary (agentD ruling): full
+    # match only, the variant falls through to P9b non-numeric annotation.
+    raw = {"salesperson": {"value": "n/a.", "confidence": 0.8}}
+    fields = normalize_v2(raw, "receipt")["fields"]
+    assert fields["salesperson"]["value"] == "n/a."
+    assert fields["salesperson"]["presence"] == PRESENCE_PRESENT
+
+
+def test_word_face_real_values_untouched_p11() -> None:
+    raw = {
+        "note": "none of the above",  # substring must NOT match
+        "salesperson": "Unknown Person",
+        "merchant_name": "NA Market",
+    }
+    fields = normalize_v2(raw, "receipt")["fields"]
+    assert fields["note"]["value"] == "none of the above"
+    assert fields["note"]["presence"] == PRESENCE_PRESENT
+    assert fields["salesperson"]["value"] == "Unknown Person"
+    assert fields["merchant_name"]["value"] == "NA Market"
+
+
+def test_items_row_word_face_cell_collapsed_p11() -> None:
+    raw = {
+        "items": [
+            {
+                "description": {"value": "not_present", "presence": "present"},
+                "quantity": "1",
+            }
+        ]
+    }
+    row = normalize_v2(raw, "invoice")["fields"]["items"]["value"][0]
+    assert row["description"]["value"] == ""
+    assert row["description"]["presence"] == PRESENCE_NOT_PRESENT

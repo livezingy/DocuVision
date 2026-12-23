@@ -17,7 +17,7 @@ import { bindTableCardCsvExport } from './modules/export-csv.js';
 import { initBatchProcessing } from './modules/batch.js';
 import { initHitlReviews, refreshHitlReviews } from './modules/hitl-review.js';
 import { initAnalysisOptionsDialog, openAnalysisOptionsDialog, getProcessingOptions, getSelectedProcessingMode, setSyncProcessingModeUI } from './modules/options-dialog.js';
-import { initResultPanelsFields, updateContentFields as updateContentFieldsV2 } from './modules/result-panels/fields.js';
+import { initResultPanelsFields, fieldLabelFor, updateContentFields as updateContentFieldsV2 } from './modules/result-panels/fields.js';
 import { initResultPanelsValidation, updateContentValidation } from './modules/result-panels/validation.js';
 import {
     initKieMapping, clearTableMappingEligibility, updateTableMappingEligibility,
@@ -70,6 +70,7 @@ initOverlayRender({
     previewHelpers, resolveResultPageCount, syncPreviewPaginationControls,
     revokeCurrentPageImageUrl, getPdfPageImage, adjustDocumentSize,
     fetchTaskBlocks, updateContentText, initAnnotationInteractions,
+    fieldLabelFor,
 });
 initResultPanelsTables({ bindTableCardCsvExport });
 initResultPanelsFigures({ fetchAuthedImage });

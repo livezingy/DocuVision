@@ -132,6 +132,68 @@ describe('renderFieldCard', () => {
         expect(html).toContain('&lt;b&gt;Acme&lt;/b&gt;');
         expect(html).not.toContain('<b>Acme</b>');
     });
+
+    // P12 (pack-p2b-v1): ⊙ locate button only on present fields whose bbox
+    // carries regions; bbox-less / not_present fields render without it.
+    it('renders the locate button for a present field with bbox regions (P12)', () => {
+        const field = {
+            value: 'INV-100', confidence: 0.95, presence: 'present',
+            bbox: { regions: [{ pageNumber: 1, polygon: [0, 0, 10, 10] }] },
+        };
+        const html = renderFieldCard('invoice_number', field, 3, 'invoice');
+        expect(html).toContain('kie-field-locate');
+        expect(html).toContain('data-locate-index="3"');
+        expect(html).toContain('Locate in preview');
+    });
+
+    it('renders no locate button for a present field without bbox (P12)', () => {
+        const html = renderFieldCard('invoice_number', { value: 'INV-100', confidence: 0.95, presence: 'present' }, 3, 'invoice');
+        expect(html).not.toContain('kie-field-locate');
+    });
+
+    it('renders no locate button for a not_present field even with bbox (P12)', () => {
+        const field = {
+            value: '', confidence: 0, presence: 'not_present',
+            bbox: { regions: [{ pageNumber: 1, polygon: [0, 0, 10, 10] }] },
+        };
+        const html = renderFieldCard('payment_terms', field, 2);
+        expect(html).not.toContain('kie-field-locate');
+    });
+
+    it('locate button click scrolls to and flashes the overlay box (P12)', () => {
+        const scrollSpy = vi.fn();
+        const highlightSpy = vi.fn();
+        Element.prototype.scrollIntoView = scrollSpy;
+        initResultPanelsFields({ highlightResultItem: highlightSpy });
+        document.body.innerHTML = `
+          <button class="content-sub-tab" data-content="fields" id="tabBtnFields"></button>
+          <div class="content-view" id="contentFieldsView">
+            <div class="kie-meta-line" id="contentFieldsMeta"></div>
+            <div class="kie-fields-grid" id="contentFieldsList"></div>
+            <div class="kie-v2-panels hidden" id="kieV2Panels">
+              <div class="kie-fields-v2" id="contentFieldsV2"></div>
+              <div class="kie-line-items" id="contentLineItems"></div>
+            </div>
+          </div>
+          <svg id="annotationSvgOverlay">
+            <rect class="svg-annotation svg-field-annotation" data-element-type="field" data-element-index="0"></rect>
+          </svg>`;
+        const result = makeInvoiceResult();
+        result.view.fields_v2.fields = {
+            invoice_number: {
+                value: 'INV-100', confidence: 0.95, presence: 'present',
+                bbox: { regions: [{ pageNumber: 1, polygon: [0, 0, 10, 10] }] },
+            },
+        };
+        updateContentFields(result);
+        const btn = document.querySelector('.kie-field-locate[data-locate-index="0"]');
+        expect(btn).not.toBeNull();
+        btn.click();
+        const rect = document.querySelector('.svg-field-annotation[data-element-index="0"]');
+        expect(highlightSpy).toHaveBeenCalledWith('field', '0');
+        expect(scrollSpy).toHaveBeenCalled();
+        expect(rect.classList.contains('svg-field-flash')).toBe(true);
+    });
 });
 
 describe('field order and opt-in (A.6 matrix)', () => {

@@ -46,6 +46,8 @@ let adjustDocumentSize = function () {};
 let fetchTaskBlocks = async function () { return null; };
 let updateContentText = function () {};
 let initAnnotationInteractions = function () {};
+// P16c (pack-p2b-v1): friendly label for the hover tooltip Field row (D9 export, injected).
+let fieldLabelFor = function (name) { return String(name); };
 
 /**
  * Wire the cross-domain dependencies (app.js assembly).
@@ -60,6 +62,7 @@ export function initOverlayRender(deps = {}) {
     if (typeof deps.fetchTaskBlocks === 'function') fetchTaskBlocks = deps.fetchTaskBlocks;
     if (typeof deps.updateContentText === 'function') updateContentText = deps.updateContentText;
     if (typeof deps.initAnnotationInteractions === 'function') initAnnotationInteractions = deps.initAnnotationInteractions;
+    if (typeof deps.fieldLabelFor === 'function') fieldLabelFor = deps.fieldLabelFor;
 }
 
 /**
@@ -225,12 +228,14 @@ function isEnhancedFieldsV2(fieldsV2) {
     return FIELD_ENHANCED_DOC_TYPES.includes(String(fieldsV2.doc_type || '').toLowerCase());
 }
 
-/** A.3 field coloring: conf bands + uncertain dashed; not_present never draws. */
-function getFieldAnnotationStyle(field) {
+/** A.3 field coloring: conf bands + uncertain dashed; not_present never draws.
+ * P14 (pack-p2b-v1): conf checked on the RAW value -- the old Number() coercion
+ * turned null into 0 (finite), leaving the gray branch unreachable (red boxes). */
+export function getFieldAnnotationStyle(field) {
     const presence = String((field && field.presence) || 'present');
     if (presence === 'not_present') return null;
     if (presence === 'uncertain') return { stroke: '#f59e0b', fill: 'rgba(245,158,11,0.10)', dashed: true };
-    const conf = Number(field && field.confidence);
+    const conf = field && field.confidence;
     if (!Number.isFinite(conf)) return { stroke: '#6b7280', fill: 'rgba(107,114,128,0.08)', dashed: false };
     if (conf >= 0.9) return { stroke: '#22c55e', fill: 'rgba(34,197,94,0.10)', dashed: false };
     if (conf >= 0.6) return { stroke: '#f59e0b', fill: 'rgba(245,158,11,0.10)', dashed: false };
@@ -263,8 +268,11 @@ function polygonToBox(polygon) {
     return { x1, y1, w: x2 - x1, h: y2 - y1 };
 }
 
-/** One F3 field box + 12px label (`name: value`) built from a bbox.regions polygon. */
-function appendFieldAnnotationRect(svg, name, field, idx, box) {
+/** One F3 field box built from a bbox.regions polygon. P16a (pack-p2b-v1):
+ * the always-on `name: value` label is removed (Ying 12-23 ruling: information
+ * goes to hover) -- the tooltip is the single channel, its Field row shows the
+ * friendly label (P16c, via the injected fieldLabelFor). */
+function appendFieldAnnotationRect(svg, name, field, idx, box, docType) {
     if (!shouldRenderOverlayType('field')) return;
     const style = getFieldAnnotationStyle(field);
     if (!style) return;
@@ -272,6 +280,7 @@ function appendFieldAnnotationRect(svg, name, field, idx, box) {
     const rawValue = field && field.value != null ? field.value : '';
     const valueText = Array.isArray(rawValue) ? '' : String(rawValue);
     const conf = Number(field && field.confidence);
+    const friendlyLabel = fieldLabelFor(name, docType, field);
 
     const rect = document.createElementNS(svgNS, 'rect');
     rect.setAttribute('x', box.x1);
@@ -290,6 +299,8 @@ function appendFieldAnnotationRect(svg, name, field, idx, box) {
     rect.dataset.fieldName = String(name);
     rect.dataset.tooltipData = JSON.stringify({
         role: 'Field',
+        // P16c: friendly name first (falls back to the raw name).
+        fieldLabel: String(friendlyLabel || name),
         content: valueText,
         displayContent: valueText.length > 100 ? valueText.substring(0, 100) + '...' : valueText,
         bbox: `${box.x1.toFixed(0)}, ${box.y1.toFixed(0)}, ${box.w.toFixed(0)} × ${box.h.toFixed(0)}`,
@@ -300,18 +311,6 @@ function appendFieldAnnotationRect(svg, name, field, idx, box) {
     rect.style.pointerEvents = 'auto';
     rect.style.cursor = 'pointer';
     svg.appendChild(rect);
-
-    const shortVal = valueText.length > 24 ? valueText.slice(0, 24) + '…' : valueText;
-    const label = document.createElementNS(svgNS, 'text');
-    label.setAttribute('x', box.x1);
-    label.setAttribute('y', box.y1 - 4 > 12 ? box.y1 - 4 : box.y1 + 14);
-    label.setAttribute('font-size', '12');
-    label.setAttribute('font-family', 'Inter, system-ui, sans-serif');
-    label.setAttribute('fill', style.stroke);
-    label.classList.add('svg-field-label');
-    label.style.pointerEvents = 'none';
-    label.textContent = shortVal ? `${name}: ${shortVal}` : String(name);
-    svg.appendChild(label);
 }
 
 /**
@@ -332,6 +331,7 @@ function renderFieldAnnotations(image, page, blocks) {
     svg.setAttribute('viewBox', `0 0 ${imgW} ${imgH}`);
 
     const fields = (fieldsV2.fields && typeof fieldsV2.fields === 'object') ? fieldsV2.fields : {};
+    const docType = String(fieldsV2.doc_type || '');
     const pageNumber = Number(page) || 1;
     Object.entries(fields).forEach(([name, field], idx) => {
         if (!field || typeof field !== 'object') return;
@@ -342,7 +342,7 @@ function renderFieldAnnotations(image, page, blocks) {
             if (!region || Number(region.pageNumber || pageNumber) !== pageNumber) return;
             const box = polygonToBox(region.polygon);
             if (!box) return;
-            appendFieldAnnotationRect(svg, name, field, idx, box);
+            appendFieldAnnotationRect(svg, name, field, idx, box, docType);
         });
     });
 

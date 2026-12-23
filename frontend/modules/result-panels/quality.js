@@ -5,7 +5,8 @@
  * P2 (pack-polish): on schema_version:2 enhanced results (invoice/receipt) the KIE
  * summary line renders as three stat pills (N present / M not present / mean conf)
  * aggregated from fields_v2.fields by fields.js::aggregateFieldStats; the legacy
- * `KIE confidence / KIE fields` text stays for every non-enhanced result.
+ * `Field fill rate / KIE fields` text stays for every non-enhanced result
+ * (P10, pack-p2b-v1: fill-rate heuristic, no longer labeled "confidence").
  */
 import { escapeHtml } from '../utils/dom.js';
 import { aggregateFieldStats, isEnhancedFieldsResult, FIELD_CONF_HIGH, FIELD_CONF_LOW } from './fields.js';
@@ -73,10 +74,13 @@ export function renderQualityPanelPro(result) {
     if (hasKieConfidence && isEnhancedFieldsResult(result)) {
         summaryParts.push(renderKieStatPills(result));
     } else if (hasKieConfidence) {
+        // P10 (pack-p2b-v1): this value is the fill-rate heuristic
+        // (compute_fill_confidence), not a model confidence -- label it as
+        // such so Catalog customers don't misread it (B5 caliber unchanged).
         const kieScore = quality.kie_confidence_avg != null
             ? `${Math.round(quality.kie_confidence_avg * 100)}%`
             : '—';
-        summaryParts.push(`KIE confidence: ${kieScore}`);
+        summaryParts.push(`Field fill rate: ${kieScore}`);
         summaryParts.push(`KIE fields: ${quality.kie_fields_count ?? '—'}`);
     }
     const tableCount = (result.view?.tables || []).length;

@@ -2,9 +2,11 @@
  * v1.9 S1 (P-007, plan B) - renderQualityPanelPro KIE gating, 4 states.
  *
  * Judgment is split in two (2026-09-20 adjudication, see docs/architecture/v1.9-roadmap.md S1):
- * - summary lines (`KIE confidence` / `KIE fields`) gate on `kie_confidence_source != ""`,
- *   which the orchestrator guarantees non-empty only on attempted && succeeded - failure
- *   paths (runtime_error / skipped_doc_type, all attempted=True) must not show "0%";
+ * - summary lines (`Field fill rate` / `KIE fields`, P10 pack-p2b-v1: the value is
+ *   the fill-rate heuristic, no longer labeled "confidence") gate on
+ *   `kie_confidence_source != ""`, which the orchestrator guarantees non-empty only
+ *   on attempted && succeeded - failure paths (runtime_error / skipped_doc_type,
+ *   all attempted=True) must not show "0%";
  * - KIE warning blocks (kie_error_message / kie_production_reason) gate on kieAttempted -
  *   failure / skip reasons are useful, non-KIE layout tasks show no KIE meta at all.
  *
@@ -34,7 +36,7 @@ describe('renderQualityPanelPro KIE gating (P-007)', () => {
             kie_fields_count: 0,
         }));
         expect(panel.classList.contains('hidden')).toBe(true);
-        expect(panel.textContent).not.toContain('KIE confidence');
+        expect(panel.textContent).not.toContain('Field fill rate');
         expect(panel.textContent).not.toContain('KIE fields');
     });
 
@@ -49,7 +51,7 @@ describe('renderQualityPanelPro KIE gating (P-007)', () => {
             kie_production_hit: true,
         }));
         expect(panel.classList.contains('hidden')).toBe(false);
-        expect(panel.textContent).toContain('KIE confidence: 87%');
+        expect(panel.textContent).toContain('Field fill rate: 87%');
         expect(panel.textContent).toContain('KIE fields: 12');
     });
 
@@ -82,7 +84,7 @@ describe('renderQualityPanelPro KIE gating (P-007)', () => {
         // mean = (0.95 + 0.7) / 2 = 0.825 -> 83%
         expect(panel.textContent).toContain('mean conf 83%');
         expect(panel.textContent).toContain('3 fields'); // top-level scalar fields, items excluded
-        expect(panel.textContent).not.toContain('KIE confidence:');
+        expect(panel.textContent).not.toContain('Field fill rate:');
         expect(panel.querySelector('.kie-stat-pill--cyan')).not.toBeNull();
     });
 
@@ -97,7 +99,7 @@ describe('renderQualityPanelPro KIE gating (P-007)', () => {
             kie_error_message: 'KIE engine failed: model load error',
         }));
         expect(panel.classList.contains('hidden')).toBe(false);
-        expect(panel.textContent).not.toContain('KIE confidence');
+        expect(panel.textContent).not.toContain('Field fill rate');
         expect(panel.textContent).not.toContain('KIE fields');
         expect(panel.textContent).toContain('kie_error');
         expect(panel.textContent).toContain('KIE engine failed: model load error');
@@ -114,7 +116,7 @@ describe('renderQualityPanelPro KIE gating (P-007)', () => {
             kie_error_message: 'Document type is not KIE-eligible',
         }));
         expect(panel.classList.contains('hidden')).toBe(false);
-        expect(panel.textContent).not.toContain('KIE confidence');
+        expect(panel.textContent).not.toContain('Field fill rate');
         expect(panel.textContent).not.toContain('KIE fields');
         expect(panel.textContent).toContain('kie_error');
         expect(panel.textContent).toContain('Document type is not KIE-eligible');

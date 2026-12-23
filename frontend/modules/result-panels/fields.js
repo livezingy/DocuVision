@@ -121,6 +121,24 @@ export function initResultPanelsFields(deps = {}) {
     }
 }
 
+/** P12 (pack-p2b-v1): card-side locate -- reuse the injected highlightResultItem
+ * (card/rect active classes), then scroll the preview to the box and flash it
+ * (transient .svg-field-flash, styles.css). DOM-level; no domain imports. */
+function locateFieldInPreview(idx) {
+    highlightResultItem('field', idx);
+    const rect = document.querySelector(
+        `.svg-field-annotation[data-element-type="field"][data-element-index="${String(idx)}"]`
+    );
+    if (!rect) return;
+    if (typeof rect.scrollIntoView === 'function') {
+        rect.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+    rect.classList.remove('svg-field-flash');
+    void rect.getBoundingClientRect();
+    rect.classList.add('svg-field-flash');
+    window.setTimeout(() => rect.classList.remove('svg-field-flash'), 2000);
+}
+
 export function fieldOrderForDocType(docType) {
     const dt = String(docType || '').toLowerCase();
     if (dt === 'invoice') return INVOICE_FIELD_ORDER;
@@ -250,7 +268,9 @@ export function aggregateFieldStats(fields) {
 }
 
 /** HTML of one enhanced field card; idx = index in fields_v2.fields object key order (overlay id).
- * docType is optional (P7): when given, the header shows the friendly label. */
+ * docType is optional (P7): when given, the header shows the friendly label.
+ * P12 (pack-p2b-v1): present fields whose bbox carries regions get a ⊙ locate
+ * button (card -> preview scroll + flash); bbox-less / not_present fields don't. */
 export function renderFieldCard(name, field, idx, docType) {
     const state = describeFieldState(field);
     const rawValue = field && field.value != null ? field.value : '';
@@ -258,11 +278,19 @@ export function renderFieldCard(name, field, idx, docType) {
     const shown = valueText || '—';
     const titleAttr = state.tooltip ? ` title="${escapeHtml(state.tooltip)}"` : '';
     const displayLabel = fieldLabelFor(name, docType, field);
+    const bboxRegions = field && field.bbox && Array.isArray(field.bbox.regions)
+        ? field.bbox.regions
+        : [];
+    const canLocate = (field && field.presence) === 'present' && bboxRegions.length > 0;
     let html = `<div class="kie-field-card kie-field-card--enhanced kie-field-card--${state.cardClass}"`
         + ` data-field-index="${idx}" data-field-name="${escapeHtml(name)}"${titleAttr}>`;
     html += '<div class="kie-field-card-header">';
     html += `<span class="kie-field-name">${escapeHtml(displayLabel)}</span>`;
     html += `<span class="kie-field-badge kie-field-badge--${state.badgeClass}">${escapeHtml(state.badgeText)}</span>`;
+    if (canLocate) {
+        html += `<button type="button" class="kie-field-locate" data-locate-index="${idx}"`
+            + ` title="Locate in preview" aria-label="Locate ${escapeHtml(displayLabel)} in preview">⊙</button>`;
+    }
     html += '</div>';
     html += `<div class="kie-field-value">${escapeHtml(shown)}</div>`;
     if (state.note) {
@@ -311,6 +339,15 @@ function bindFieldCardClicks(fieldsHost) {
             cards.forEach((other) => other.classList.toggle('kie-field-card-active', other === card));
             highlightResultItem('field', idx);
         });
+        // P12: the ⊙ locate button locates + flashes the box in the preview;
+        // stopPropagation keeps the card-level highlight binding out of it.
+        const locateBtn = card.querySelector('.kie-field-locate[data-locate-index]');
+        if (locateBtn) {
+            locateBtn.addEventListener('click', (event) => {
+                event.stopPropagation();
+                locateFieldInPreview(locateBtn.dataset.locateIndex);
+            });
+        }
     });
 }
 

@@ -301,7 +301,7 @@ export function initAnnotationInteractions() {
                 const bboxLine = `<div class="tooltip-line"><strong>BBox:</strong> ${esc(d.bbox)}</div>`;
                 globalTooltip.innerHTML = hasPresence
                     ? `
-                    <div class="tooltip-line"><strong>Role:</strong> ${esc(d.role)}</div>
+                    <div class="tooltip-line"><strong>Field:</strong> ${esc(d.fieldLabel || d.role || 'Field')}</div>
                     <div class="tooltip-line"><strong>Content:</strong> ${d.displayContent ? esc(d.displayContent) : '(empty)'}</div>
                     ${confidenceLine}
                     ${presenceLine}

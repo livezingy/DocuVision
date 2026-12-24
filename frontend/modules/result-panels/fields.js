@@ -351,6 +351,36 @@ function bindFieldCardClicks(fieldsHost) {
     });
 }
 
+/**
+ * P-KIE-P3: switch the right panel between the enhanced five-segment direct
+ * output (content sub-tab bar hidden + FIELDS view forced active) and the
+ * legacy tabbed architecture (sub-tab bar restored). Judgment source stays
+ * isEnhancedFieldsResult in this module - shell/ui.js neither imports nor
+ * re-evaluates it (single-source invariant).
+ */
+export function setRightPanelMode(result) {
+    const enhanced = isEnhancedFieldsResult(result);
+    const subTabsBar = document.querySelector('.content-sub-tabs');
+    if (subTabsBar) subTabsBar.classList.toggle('hidden', enhanced);
+    if (!enhanced) return;
+
+    document.querySelectorAll('.content-sub-tab').forEach((btn) => btn.classList.remove('active'));
+    const fieldsBtn = document.getElementById('tabBtnFields');
+    if (fieldsBtn) {
+        fieldsBtn.classList.remove('hidden');
+        fieldsBtn.classList.add('active');
+    }
+
+    const fieldsView = document.getElementById('contentFieldsView');
+    document.querySelectorAll('.content-view').forEach((view) => {
+        view.classList.remove('active');
+        if (view === fieldsView) {
+            view.classList.add('active');
+            view.classList.remove('hidden');
+        }
+    });
+}
+
 /** Update the FIELDS / LINE ITEMS panels; non-enhanced results fall back to the normal grid. */
 export function updateContentFields(result) {
     const v2Host = document.getElementById('kieV2Panels');
@@ -358,6 +388,8 @@ export function updateContentFields(result) {
     const itemsHost = document.getElementById('contentLineItems');
     const normalList = document.getElementById('contentFieldsList');
     if (!v2Host || !fieldsHost || !itemsHost) return;
+
+    setRightPanelMode(result);
 
     if (!isEnhancedFieldsResult(result)) {
         v2Host.classList.add('hidden');
@@ -382,12 +414,6 @@ export function updateContentFields(result) {
 
     if (normalList) normalList.classList.add('hidden');
     v2Host.classList.remove('hidden');
-
-    const fieldsBtn = document.getElementById('tabBtnFields');
-    const fieldsView = document.getElementById('contentFieldsView');
-    if (fieldsBtn) fieldsBtn.classList.remove('hidden');
-    if (fieldsView) fieldsView.classList.remove('hidden');
-    if (fieldsBtn && !fieldsBtn.classList.contains('active')) fieldsBtn.click();
 
     bindFieldCardClicks(fieldsHost);
 }

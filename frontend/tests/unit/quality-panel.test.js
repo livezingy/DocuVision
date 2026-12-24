@@ -122,3 +122,37 @@ describe('renderQualityPanelPro KIE gating (P-007)', () => {
         expect(panel.textContent).toContain('Document type is not KIE-eligible');
     });
 });
+
+describe('renderQualityPanelPro P3 summary host', () => {
+    it('enhanced stat pills render into #kieSummaryHost, not the result-header panel', () => {
+        document.body.innerHTML = '<div id="qualityPanel" class="hidden"></div><div id="kieSummaryHost"></div>';
+        renderQualityPanelPro(makeResult({
+            kie_attempted: true,
+            kie_stage: 'completed',
+            kie_confidence_source: 'qwen2.5-vl',
+            kie_confidence_avg: 0.873,
+            kie_fields_count: 3,
+        }, {
+            view: {
+                tables: [],
+                fields_v2: {
+                    schema_version: 2,
+                    doc_type: 'invoice',
+                    fields: {
+                        total: { value: '$110', confidence: 0.95, presence: 'present' },
+                        invoice_number: { value: 'INV-100', confidence: 0.7, presence: 'present' },
+                        payment_terms: { value: '', confidence: 0, presence: 'not_present' },
+                    },
+                },
+            },
+        }));
+        const host = document.getElementById('kieSummaryHost');
+        expect(host.textContent).toContain('2 present');
+        expect(host.textContent).toContain('1 not present');
+        expect(host.textContent).toContain('mean conf 83%');
+        expect(host.querySelector('.kie-stat-pill--cyan')).not.toBeNull();
+        const panel = document.getElementById('qualityPanel');
+        expect(panel.classList.contains('hidden')).toBe(true);
+        expect(panel.textContent).not.toContain('2 present');
+    });
+});

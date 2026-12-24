@@ -5,6 +5,9 @@
  * the field-card -> overlay highlight linkage.
  */
 import { beforeEach, describe, it, expect, vi } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
     FIELD_CONF_HIGH,
     FIELD_CONF_LOW,
@@ -22,8 +25,12 @@ import {
     aggregateFieldStats,
     fieldLabelFor,
     initResultPanelsFields,
+    setRightPanelMode,
     updateContentFields,
 } from '../../modules/result-panels/fields.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const modulesDir = path.resolve(here, '..', '..', 'modules');
 
 function makeInvoiceResult() {
     return {
@@ -380,5 +387,59 @@ describe('FIELD_LABELS / fieldLabelFor (P7)', () => {
         updateContentFields(makeInvoiceResult());
         const card = document.querySelector('#contentFieldsV2 .kie-field-card[data-field-name="invoice_number"]');
         expect(card.textContent).toContain('Invoice Number');
+    });
+});
+
+describe('P3 setRightPanelMode (enhanced five-segment direct output)', () => {
+    function setupRightPanelDom() {
+        document.body.innerHTML = `
+          <div class="result-main-view active" id="contentView">
+            <div class="content-sub-tabs">
+              <button class="content-sub-tab active" data-content="text"></button>
+              <button class="content-sub-tab" data-content="fields" id="tabBtnFields"></button>
+            </div>
+            <div class="content-view active" id="contentTextView"></div>
+            <div class="content-view" id="contentFieldsView">
+              <div class="kie-meta-line" id="contentFieldsMeta"></div>
+              <div class="kie-fields-grid hidden" id="contentFieldsList"></div>
+              <div class="kie-v2-panels hidden" id="kieV2Panels">
+                <div class="kie-fields-v2" id="contentFieldsV2"></div>
+                <div class="kie-line-items" id="contentLineItems"></div>
+              </div>
+            </div>
+          </div>`;
+    }
+
+    beforeEach(setupRightPanelDom);
+
+    it('enhanced result hides the sub-tab bar and forces the fields view active', () => {
+        setRightPanelMode(makeInvoiceResult());
+        expect(document.querySelector('.content-sub-tabs').classList.contains('hidden')).toBe(true);
+        expect(document.getElementById('contentFieldsView').classList.contains('active')).toBe(true);
+        expect(document.getElementById('contentFieldsView').classList.contains('hidden')).toBe(false);
+        expect(document.getElementById('contentTextView').classList.contains('active')).toBe(false);
+        expect(document.getElementById('tabBtnFields').classList.contains('active')).toBe(true);
+    });
+
+    it('non-enhanced result restores the sub-tab bar (legacy tab architecture)', () => {
+        setRightPanelMode(makeInvoiceResult());
+        setRightPanelMode({ view: { fields: { total: '$1' } } });
+        expect(document.querySelector('.content-sub-tabs').classList.contains('hidden')).toBe(false);
+    });
+});
+
+describe('P3 single judgment source (structural invariant)', () => {
+    function readModule(rel) {
+        return fs.readFileSync(path.join(modulesDir, rel), 'utf8');
+    }
+
+    it('shell/ui.js never imports or re-evaluates isEnhancedFieldsResult', () => {
+        expect(readModule('shell/ui.js')).not.toContain('isEnhancedFieldsResult');
+    });
+
+    it('fields.js declares both setRightPanelMode and isEnhancedFieldsResult (same-file source)', () => {
+        const src = readModule('result-panels/fields.js');
+        expect(src).toContain('export function isEnhancedFieldsResult');
+        expect(src).toContain('export function setRightPanelMode');
     });
 });

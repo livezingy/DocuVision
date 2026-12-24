@@ -2945,6 +2945,13 @@ body.show-analysis .analyzed-region {
     gap: 16px;
 }
 
+/* P-KIE-P3: SUMMARY segment host of the enhanced five-segment direct output */
+.kie-summary-host {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
 .kie-panel {
     display: flex;
     flex-direction: column;

@@ -1,12 +1,14 @@
 # Pro GPU — PyTorch for KIE (Qwen2.5-VL via modelscope/transformers).
-# Install AFTER requirements.txt and BEFORE Paddle cu129.
+# Install BEFORE requirements.txt so accelerate cannot pull a CPU-only torch wheel first.
 #
 #   pip install -r requirements-gpu-torch.txt
 #
-# Uses PyTorch cu124 wheels. Paddle 3.3.0 GPU is cu129-only; after Paddle install,
-# run requirements-gpu-nvidia.txt to re-pin shared nvidia-* libs to 12.9.x.
+# Uses PyTorch cu124 wheels. Pinned to torch 2.6.0 / torchvision 0.21.0: their
+# nvidia-cusparselt-cu12==0.6.2 pin matches requirements-gpu-nvidia.txt, and
+# torchvision 0.21.0 requires torch==2.6.0. Paddle 3.3.0 GPU is cu129-only; after
+# Paddle install, run requirements-gpu-nvidia.txt to keep cuSPARSELt at 0.6.2.
 # torchvision is required by Qwen2VLVideoProcessor (KIE).
 
 --extra-index-url https://download.pytorch.org/whl/cu124
-torch>=2.2.0,<2.7.0
-torchvision>=0.17.0,<0.22.0
+torch==2.6.0
+torchvision==0.21.0

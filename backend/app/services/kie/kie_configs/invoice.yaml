@@ -13,7 +13,7 @@ prompt_template: |
   6. 若图片仅为多页发票中的一页，只提取本页可见字段，不可见字段填 ""。
   7. 表格项目（items）逐行枚举全部可见行，一行不漏；无法确认的行值填 ""，并在该行输出 "low_confidence": true；不要编造行。行内 product_code / item_date 仅票面明确出现时填，否则 ""。
   8. 中英文混排保留原文，不要翻译公司名或商品名。
-  9. 所有 schema 字段都必须出现；找不到的用 "" 或 []。
+  9. 所有 schema 字段都必须出现；票面找不到的，value 一律填 ""（数组填 []），禁止填 not_present、none、N/A、unknown 等任何占位词面——「不存在」只通过第 11 条的 presence 键表达，绝不写进 value。
   10. 若票面可见发票号码、价税合计或销售方名称，对应字段不得留空（invoice_number / total / seller_name）。
   11. 字段存在性（presence）：文档中确实不存在的字段输出 "presence": "not_present"；尝试提取但不确定的输出 "presence": "uncertain"；正常提取输出 "presence": "present"。items 每行同样可带 presence/low_confidence。
   12. 字段置信度：每个字段输出 0-1 的 "confidence" 数值（对提取正确性的自我评估；纯字符串字段值本身不变）。

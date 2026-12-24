@@ -287,11 +287,32 @@ export function initAnnotationInteractions() {
                 const readingOrderLine = d.readingOrder
                     ? `<div class="tooltip-line"><strong>Reading order:</strong> ${d.readingOrder}</div>`
                     : '';
-                globalTooltip.innerHTML = `
-                    <div class="tooltip-line"><strong>Role:</strong> ${esc(d.role)}</div>
-                    <div class="tooltip-line"><strong>BBox:</strong> ${esc(d.bbox)}</div>
+                // P3 (pack-polish): field boxes carry a three-state presence; they render
+                // Field / Content / Confidence / Presence / BBox with a real-confidence
+                // dash fallback. Block tooltips (no presence key) keep the legacy order.
+                const hasPresence = typeof d.presence === 'string' && d.presence !== '';
+                const confidenceText = (d.confidence === null || d.confidence === undefined)
+                    ? '—'
+                    : `${Number(d.confidence).toFixed(1)}%`;
+                const confidenceLine = `<div class="tooltip-line"><strong>Confidence:</strong> ${confidenceText}</div>`;
+                const presenceLine = hasPresence
+                    ? `<div class="tooltip-line"><strong>Presence:</strong> ${esc(String(d.presence))}</div>`
+                    : '';
+                const bboxLine = `<div class="tooltip-line"><strong>BBox:</strong> ${esc(d.bbox)}</div>`;
+                globalTooltip.innerHTML = hasPresence
+                    ? `
+                    <div class="tooltip-line"><strong>Field:</strong> ${esc(d.fieldLabel || d.role || 'Field')}</div>
                     <div class="tooltip-line"><strong>Content:</strong> ${d.displayContent ? esc(d.displayContent) : '(empty)'}</div>
-                    <div class="tooltip-line"><strong>Confidence:</strong> ${Number(d.confidence || 0).toFixed(1)}%</div>
+                    ${confidenceLine}
+                    ${presenceLine}
+                    ${bboxLine}
+                    ${readingOrderLine}
+                `
+                    : `
+                    <div class="tooltip-line"><strong>Role:</strong> ${esc(d.role)}</div>
+                    ${bboxLine}
+                    <div class="tooltip-line"><strong>Content:</strong> ${d.displayContent ? esc(d.displayContent) : '(empty)'}</div>
+                    ${confidenceLine}
                     ${readingOrderLine}
                 `;
 

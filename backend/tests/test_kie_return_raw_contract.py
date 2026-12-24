@@ -44,7 +44,7 @@ def test_kie_step_populates_placeholder_meta() -> None:
     assert ctx["result"]["kie_meta"]["error_code"] == "service_unavailable"
 
 
-def test_kie_step_calls_service_and_sets_fields() -> None:
+def test_kie_step_calls_service_and_sets_fields(monkeypatch) -> None:
     class _MockKieService:
         async def extract_fields(self, file_path: str, document_type: str, **kwargs):
             assert file_path == "dummy.png"
@@ -65,11 +65,26 @@ def test_kie_step_calls_service_and_sets_fields() -> None:
     orch.services = {"kie_service": _MockKieService()}
     orch.call_maybe_async = call_maybe_async
 
+    # P9 fail-closed (pack-p2b-v1 §0.5 Q3): an invoice whose amount operands
+    # are ALL missing emits a failing conservation entry (A3 empty-run guard),
+    # so this one-field fixture is now flagged into the HITL queue. Capture
+    # the enqueue (scoped stub, P-023) instead of letting it hit the real
+    # queue, and pin the flagged behavior here.
+    from app.services.hitl_queue import hitl_queue
+
+    captured: list = []
+
+    async def _capture_enqueue(*args, **kwargs):
+        captured.append(args)
+
+    monkeypatch.setattr(hitl_queue, "enqueue", _capture_enqueue)
+
     ctx = {
         "options": {"enable_kie": True, "document_type": "invoice"},
         "result": {},
         "orchestrator": orch,
         "file_path": "dummy.png",
+        "task": {"file_name": "dummy.png"},
     }
 
     asyncio.run(kie_step(ctx))
@@ -77,6 +92,13 @@ def test_kie_step_calls_service_and_sets_fields() -> None:
     assert ctx["result"]["kie_meta"]["succeeded"] is True
     assert ctx["result"]["kie_meta"]["stage"] == "completed"
     assert ctx["result"]["kie_fields"]["invoice_no"]["value"] == "INV-001"
+    # fail-closed conservation: all-amount-operands-missing -> HITL flag
+    conservation = ctx["result"]["kie_validation_conservation"]
+    assert any(not item.get("passed") for item in conservation)
+    all_missing = [i for i in conservation if i.get("note") == "all operands missing"]
+    assert all_missing, "expected an 'all operands missing' fail entry"
+    assert len(captured) == 1
+    assert captured[0][2] == "kie_conservation_failed"
 
 
 def test_kie_step_auto_doc_type_returns_legible_error_code() -> None:

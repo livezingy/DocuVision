@@ -94,6 +94,8 @@ def test_receipt_without_tip_uses_two_term_equation() -> None:
     by_eq = _by_equation(results)
     assert "total == subtotal + tax" in by_eq
     assert by_eq["total == subtotal + tax"]["passed"] is True
+    # P9 Q3: the dispatch-level exclusion is noted, never silent
+    assert by_eq["total == subtotal + tax"]["note"] == "tip missing"
 
 
 def test_broken_total_fails_and_flags() -> None:
@@ -111,7 +113,9 @@ def test_parse_failure_never_silent() -> None:
     by_eq = _by_equation(results)
     entry = by_eq["total == subtotal + tax_total"]
     assert entry["passed"] is False
-    assert entry["note"] == "parse failed"
+    # P9b (pack-p2b-v1 §0.5 Q2): the note names the failure class, no
+    # longer the bare "parse failed" wording.
+    assert entry["note"] == "non-numeric"
 
     fields2 = dict(_INVOICE_V1)
     fields2["items"] = [
@@ -122,16 +126,68 @@ def test_parse_failure_never_silent() -> None:
     by_eq2 = _by_equation(results2)
     entry2 = by_eq2["subtotal == Σ items.amount"]
     assert entry2["passed"] is False
-    assert entry2["note"] == "parse failed"
+    assert entry2["note"] == "non-numeric"
 
 
-def test_missing_operand_equation_omitted() -> None:
+def test_missing_operand_subset_comparison_noted() -> None:
+    # P9 Q3: a missing rhs operand no longer omits the equation -- it is
+    # excluded from the sum (subset comparison) and noted. Here tax_total
+    # is absent, so the equation compares total == subtotal and the 10.00
+    # mismatch is flagged with the missing note.
     fields = {"subtotal": "$100.00", "total": "$110.00", "items": []}
     results = validate_conservation("invoice", fields)
+    by_eq = _by_equation(results)
+    entry = by_eq["total == subtotal + tax_total"]
+    assert entry["passed"] is False
+    assert entry["note"] == "tax_total missing"
+    # amount_due equation stays dispatch-gated on previous_balance presence
+    # (B4 pre-existing gate, ahead of the P9 subset logic): absent here ->
+    # the whole equation is not dispatched.
+    assert "amount_due == total + previous_unpaid_balance" not in by_eq
+
+
+def test_all_operands_missing_fails_closed() -> None:
+    # P9 Q3: an empty run must never pass silently (A3 guard) -- the
+    # equation is emitted as a failure when every operand is missing.
+    fields = {"items": []}
+    results = validate_conservation("invoice", fields)
+    by_eq = _by_equation(results)
+    entry = by_eq["total == subtotal + tax_total"]
+    assert entry["passed"] is False
+    assert entry["note"] == "all operands missing"
+
+
+def test_lhs_present_without_addends_omitted() -> None:
+    # B4 omission contract kept: total-only extraction is legitimate; a
+    # sum equation with no addends verifies nothing and stays omitted.
+    fields = {"total": "$110.00", "items": []}
+    results = validate_conservation("invoice", fields)
     equations = {r["equation"] for r in results}
-    # tax_total and amount_due/previous_unpaid_balance absent -> omitted
     assert "total == subtotal + tax_total" not in equations
-    assert "amount_due == total + previous_unpaid_balance" not in equations
+
+
+def test_p9_epsilon_absorbs_float_tail_only() -> None:
+    # P9a: abs <= 0.005 absorbs the float tail (4.5e-13) ...
+    fields = dict(_RECEIPT_V1)
+    fields["tip"] = ""
+    fields["subtotal"] = "$2,297.97"
+    fields["tax"] = "$218.31"
+    fields["total"] = "$2,516.28"  # 2297.97 + 218.31 = 2516.2799999999997
+    results = validate_conservation("receipt", fields)
+    by_eq = _by_equation(results)
+    assert by_eq["total == subtotal + tax"]["passed"] is True
+    # ... but a real 0.01-grade difference is no longer masked (the old
+    # tolerance*2 = 0.02 would have absorbed it) ...
+    fields["tax"] = "$218.30"
+    results2 = validate_conservation("receipt", fields)
+    by_eq2 = _by_equation(results2)
+    assert by_eq2["total == subtotal + tax"]["passed"] is False
+    # ... and the perturbed sample (total 999) must still fail.
+    fields["tax"] = "$218.31"
+    fields["total"] = "$999.00"
+    results3 = validate_conservation("receipt", fields)
+    by_eq3 = _by_equation(results3)
+    assert by_eq3["total == subtotal + tax"]["passed"] is False
 
 
 def test_tax_rate_band() -> None:

@@ -91,6 +91,12 @@ def validate_kie_fields(
 
 _CONSERVATION_DOC_TYPES = frozenset({"invoice", "receipt"})
 _TAX_RATE_MAX_DEFAULT = 0.30
+# P9 epsilon (pack-p2b-v1 §0-2, agentD ruling 2026-12-23): absolute amount
+# tolerance for add-equations. 0.005 absorbs float tail error (~1e-12 on
+# cent-precision sums) without masking any real 0.01-grade difference.
+# Replaces the old tolerance*2 (0.02) add-equation tolerance, which could
+# mask genuine 1-2 cent mismatches.
+_AMOUNT_EPSILON = 0.005
 
 
 def _unpack_amount(x: Any) -> Any:
@@ -104,7 +110,7 @@ def _unpack_amount(x: Any) -> Any:
 def _parse_amount(x: Any) -> Optional[float]:
     """Parse an amount with the same tolerance family as the currency rule
     (currency symbol, thousands separators incl. CJK comma). Returns None on
-    failure -- callers must NOT silently skip (note="parse failed")."""
+    failure -- callers must NOT silently skip (note="non-numeric", P9b)."""
     if isinstance(x, bool):
         return None
     if isinstance(x, (int, float)):
@@ -130,8 +136,9 @@ def _parse_amount(x: Any) -> Optional[float]:
 
 def _operand_value(raw: Any) -> tuple:
     """(status, value): status ∈ {"ok", "missing", "bad"}; "missing" = the
-    operand is absent/empty (equation not applicable → omitted per pack);
-    "bad" = non-empty but unparseable (parse failed → never silent)."""
+    operand is absent/empty (P11 normalization collapses word faces to "",
+    landing here); "bad" = non-empty but unparseable (P9b: noted
+    "non-numeric" in the entry, never silent)."""
     if raw is None:
         return "missing", None
     if isinstance(raw, (int, float)) and not isinstance(raw, bool):
@@ -181,7 +188,7 @@ def _sum_equation(
     tolerance: float,
 ) -> Optional[Dict[str, Any]]:
     """subtotal == Σ items.<column>; omitted when operands missing/empty;
-    parse failure -> passed=false + note (never silently skipped)."""
+    parse failure -> passed=false + note="non-numeric" (P9b, never silent)."""
     subtotal = _parse_amount(subtotal_raw) if subtotal_raw is not None else None
     if subtotal is None:
         return None
@@ -197,9 +204,20 @@ def _sum_equation(
             continue
         total += amount
     if parse_failed:
-        return _equation_entry(equation, subtotal, None, False, "parse failed")
+        return _equation_entry(equation, subtotal, None, False, "non-numeric")
     tol = tolerance * max(len(rows), 1)
     return _equation_entry(equation, subtotal, round(total, 2), abs(subtotal - total) <= tol)
+
+
+def _rhs_names(equation: str, n_parts: int) -> List[str]:
+    """Operand names for the sum side, derived from the equation string
+    ("total == subtotal + tax + tip" -> ["subtotal", "tax", "tip"]); empty
+    when the shape does not match (generic note fallback)."""
+    try:
+        names = [t.strip() for t in equation.split("==", 1)[1].split("+")]
+    except IndexError:
+        return []
+    return names if len(names) == n_parts else []
 
 
 def _add_equation(
@@ -208,31 +226,70 @@ def _add_equation(
     rhs_raw: Any,
     tolerance: float,
     results: List[Dict[str, Any]],
+    subset_note: Optional[str] = None,
 ) -> None:
     """lhs == rhs where rhs_raw may be a single operand or a tuple of
-    operands (summed). Missing operand (absent/empty) → the whole equation
-    is omitted (pack: "该字段存在且非空时"); unparseable operand →
-    passed=false + note="parse failed" (never silently skipped)."""
+    operands (summed).
+
+    P9 (pack-p2b-v1 §0.5 Q3, agentD ruling 2026-12-23):
+    - missing operands are excluded from the sum (subset comparison) and
+      noted "<name> missing" in the entry (never silent);
+    - unparseable operands -> passed=false + note="non-numeric";
+    - an unevaluable equation fails closed so an empty run can never pass
+      silently (A3 guard): lhs missing -> passed=false with note
+      "lhs missing" (or "all operands missing" when the sum side has no
+      operands either);
+    - lhs present with no rhs operands at all keeps the B4 omission
+      contract ("该字段存在且非空时"): a sum equation without addends
+      verifies nothing, and total-only extraction is legitimate;
+    - amount comparison uses the pinned absolute epsilon _AMOUNT_EPSILON
+      (0.005); `tolerance` is retained for call-site compatibility only.
+    `subset_note` carries dispatch-level exclusions (receipt tip branch).
+    """
     parts = rhs_raw if isinstance(rhs_raw, tuple) else (rhs_raw,)
+    names = _rhs_names(equation, len(parts))
     lhs_status, lhs = _operand_value(lhs_raw)
     rhs = 0.0
     bad = False
-    for part in parts:
+    missing: List[str] = []
+    rhs_present = 0
+    for idx, part in enumerate(parts):
         status, value = _operand_value(part)
         if status == "missing":
-            return
+            missing.append(names[idx] if names else f"operand {idx}")
+            continue
         if status == "bad":
             bad = True
             continue
         rhs += value
+        rhs_present += 1
     if lhs_status == "missing":
+        if rhs_present == 0 and not bad:
+            results.append(
+                _equation_entry(
+                    equation, None, round(rhs, 2), False, "all operands missing"
+                )
+            )
+        else:
+            results.append(
+                _equation_entry(equation, None, round(rhs, 2), False, "lhs missing")
+            )
         return
     if bad or lhs_status == "bad":
-        results.append(_equation_entry(equation, lhs, rhs, False, "parse failed"))
+        results.append(
+            _equation_entry(equation, lhs, round(rhs, 2), False, "non-numeric")
+        )
         return
-    tol = tolerance * 2
+    if rhs_present == 0:
+        # B4 omission contract: no addends to verify against.
+        return
+    notes: List[str] = []
+    if subset_note:
+        notes.append(subset_note)
+    notes.extend(f"{name} missing" for name in missing)
+    note = "; ".join(notes) or None
     results.append(
-        _equation_entry(equation, lhs, round(rhs, 2), abs(lhs - rhs) <= tol)
+        _equation_entry(equation, lhs, round(rhs, 2), abs(lhs - rhs) <= _AMOUNT_EPSILON, note)
     )
 
 
@@ -328,6 +385,7 @@ def validate_conservation(
                 ),
                 tolerance_per_item,
                 results,
+                subset_note="tip missing",
             )
         tax_name = "tax"
 

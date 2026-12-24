@@ -9,21 +9,16 @@
 // import lists here, and `no-unused-vars` reported every one of them as dead.
 // --- v1.8.3 B1a: shared preview/result state lives in modules/preview-state.js; the reads
 // are imported by the modules that use them, the writes go through the setters below ---
-import {
-    setLastRenderedAnalysisResult, setLastFetchedBlocks,
-} from './modules/preview-state.js';
+import { setLastRenderedAnalysisResult, setLastFetchedBlocks } from './modules/preview-state.js';
 // --- v1.8.3 B1b: extracted leaf services + shared api state ---
 import { updateStatusBar } from './modules/status-bar.js';
-import {
-    initializeAPIConnection, checkApiReachable, applyHealthToFooter, refreshActiveEngineFooterLine,
-} from './modules/api-base.js';
+import { initializeAPIConnection, checkApiReachable, applyHealthToFooter, refreshActiveEngineFooterLine } from './modules/api-base.js';
 import { bindTableCardCsvExport } from './modules/export-csv.js';
 import { initBatchProcessing } from './modules/batch.js';
 import { initHitlReviews, refreshHitlReviews } from './modules/hitl-review.js';
-import {
-    initAnalysisOptionsDialog, openAnalysisOptionsDialog, getProcessingOptions,
-    getSelectedProcessingMode, setSyncProcessingModeUI,
-} from './modules/options-dialog.js';
+import { initAnalysisOptionsDialog, openAnalysisOptionsDialog, getProcessingOptions, getSelectedProcessingMode, setSyncProcessingModeUI } from './modules/options-dialog.js';
+import { initResultPanelsFields, fieldLabelFor, updateContentFields as updateContentFieldsV2 } from './modules/result-panels/fields.js';
+import { initResultPanelsValidation, updateContentValidation } from './modules/result-panels/validation.js';
 import {
     initKieMapping, clearTableMappingEligibility, updateTableMappingEligibility,
     fetchDocumentProfileForQueueItem, updateDocumentTypeSuggestion, isTableMappingRunBlocked,
@@ -75,9 +70,12 @@ initOverlayRender({
     previewHelpers, resolveResultPageCount, syncPreviewPaginationControls,
     revokeCurrentPageImageUrl, getPdfPageImage, adjustDocumentSize,
     fetchTaskBlocks, updateContentText, initAnnotationInteractions,
+    fieldLabelFor,
 });
 initResultPanelsTables({ bindTableCardCsvExport });
 initResultPanelsFigures({ fetchAuthedImage });
+initResultPanelsFields({ highlightResultItem });
+initResultPanelsValidation({});
 
 // D5 preview-paging (nav / render halves over the shared core base + D10/D7/mediator;
 // same-domain deps are same-directory sibling imports, not injections)
@@ -162,6 +160,8 @@ async function updateResultsDisplay(result) {
     updateContentFormulas((result.view || {}).formulas || []);
     updateContentSeals((result.view || {}).seals || []);
     updateContentFields(result);
+    updateContentFieldsV2(result);
+    updateContentValidation(result);
 
     // Update Result JSON view
     updateResultJson(result);

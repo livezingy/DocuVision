@@ -2,10 +2,8 @@
  * Document overlay rendering (v1.8.3 B3) - domain module (D10).
  *
  * The geometry half (normalizeAnnotationBbox / bboxFromPolygon / normalizeCoordSpace /
- * normalizeBboxToImageMatrix / remapBboxToImageSpace) used to live in utils/geometry.js
- * (B0b) and was retired in v1.9 S4: the module had no production importer left, so those
- * helpers no longer exist anywhere - the rendering half below is self-contained. It was
- * moved verbatim from app.js.
+ * normalizeBboxToImageMatrix / remapBboxToImageSpace) was retired in v1.9 S4 (no importer);
+ * the self-contained rendering half below was moved verbatim from app.js.
  *
  * Cross-domain deps are injected at boot because F3 forbids domain->domain imports:
  *   - D5 preview-paging: previewHelpers / resolveResultPageCount /
@@ -34,6 +32,7 @@ const overlayLayerVisibility = {
     header_footer: true,
     list: true,
     readingOrder: true,
+    field: true,
 };
 
 let previewHelpers = function () { return {}; };
@@ -45,6 +44,8 @@ let adjustDocumentSize = function () {};
 let fetchTaskBlocks = async function () { return null; };
 let updateContentText = function () {};
 let initAnnotationInteractions = function () {};
+// P16c (pack-p2b-v1): friendly label for the hover tooltip Field row (D9 export, injected).
+let fieldLabelFor = function (name) { return String(name); };
 
 /**
  * Wire the cross-domain dependencies (app.js assembly).
@@ -59,6 +60,7 @@ export function initOverlayRender(deps = {}) {
     if (typeof deps.fetchTaskBlocks === 'function') fetchTaskBlocks = deps.fetchTaskBlocks;
     if (typeof deps.updateContentText === 'function') updateContentText = deps.updateContentText;
     if (typeof deps.initAnnotationInteractions === 'function') initAnnotationInteractions = deps.initAnnotationInteractions;
+    if (typeof deps.fieldLabelFor === 'function') fieldLabelFor = deps.fieldLabelFor;
 }
 
 /**
@@ -91,6 +93,7 @@ export function getOverlayLayerType(type) {
     if (['figure', 'image', 'chart', 'figure_title', 'figure_caption', 'table_caption', 'figure_table_chart_title'].includes(normalized)) return 'figure';
     if (['header', 'footer', 'page_header', 'page_footer'].includes(normalized)) return 'header_footer';
     if (['list', 'list_item'].includes(normalized)) return 'list';
+    if (normalized === 'field') return 'field';
     return 'text';
 }
 
@@ -128,6 +131,7 @@ function buildDocumentPreviewHtml(imageUrl) {
                 <svg id="annotationSvgOverlay"
                      style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;"
                      preserveAspectRatio="none"></svg>
+                <div class="overlay-legend" aria-hidden="true"><span class="overlay-legend-item"><span class="overlay-legend-dot overlay-legend-dot--field"></span>Field</span><span class="overlay-legend-item"><span class="overlay-legend-dot overlay-legend-dot--items"></span>Line items</span></div>
             </div>
         </div>`;
 }
@@ -213,6 +217,142 @@ function appendAnnotationRect(svg, block, idx) {
     appendReadingOrderBadge(svg, svgNS, { x1, y1, w, h }, colors, type, readingOrder);
 }
 
+const FIELD_ENHANCED_DOC_TYPES = ['invoice', 'receipt'];
+
+/** F3 field layer applies to schema_version:2 fields_v2 of invoice/receipt only (A.6). */
+function isEnhancedFieldsV2(fieldsV2) {
+    if (!fieldsV2 || typeof fieldsV2 !== 'object') return false;
+    if (Number(fieldsV2.schema_version) !== 2) return false;
+    return FIELD_ENHANCED_DOC_TYPES.includes(String(fieldsV2.doc_type || '').toLowerCase());
+}
+
+/** F1: shared raw-confidence reader for box color (P14) and tooltip; null/''/non-numeric -> null (never Number(null)=0). */
+export function fieldConfidence(field) {
+    const raw = field && field.confidence;
+    return raw == null || raw === '' || !Number.isFinite(raw) ? null : raw;
+}
+
+/** P14: box color uses the same raw-confidence reader; uncertain dashed, not_present never draws. */
+export function getFieldAnnotationStyle(field) {
+    const presence = String((field && field.presence) || 'present');
+    if (presence === 'not_present') return null;
+    if (presence === 'uncertain') return { stroke: '#f59e0b', fill: 'rgba(245,158,11,0.10)', dashed: true };
+    const conf = fieldConfidence(field);
+    if (conf === null) return { stroke: '#6b7280', fill: 'rgba(107,114,128,0.08)', dashed: false };
+    if (conf >= 0.9) return { stroke: '#22c55e', fill: 'rgba(34,197,94,0.10)', dashed: false };
+    if (conf >= 0.6) return { stroke: '#f59e0b', fill: 'rgba(245,158,11,0.10)', dashed: false };
+    return { stroke: '#f43f5e', fill: 'rgba(244,63,94,0.10)', dashed: false };
+}
+
+/** Flat view polygon [x0,y0,x1,y1,...] (or [[x,y],...]) -> SVG rect box. */
+function polygonToBox(polygon) {
+    if (!Array.isArray(polygon) || polygon.length < 4) return null;
+    const xs = [];
+    const ys = [];
+    if (Array.isArray(polygon[0])) {
+        polygon.forEach((pt) => {
+            if (Array.isArray(pt) && pt.length >= 2) { xs.push(Number(pt[0])); ys.push(Number(pt[1])); }
+        });
+    } else {
+        for (let i = 0; i + 1 < polygon.length; i += 2) {
+            xs.push(Number(polygon[i]));
+            ys.push(Number(polygon[i + 1]));
+        }
+    }
+    const validX = xs.filter(Number.isFinite);
+    const validY = ys.filter(Number.isFinite);
+    if (!validX.length || !validY.length) return null;
+    const x1 = Math.min(...validX);
+    const y1 = Math.min(...validY);
+    const x2 = Math.max(...validX);
+    const y2 = Math.max(...validY);
+    if (x2 - x1 <= 0 || y2 - y1 <= 0) return null;
+    return { x1, y1, w: x2 - x1, h: y2 - y1 };
+}
+
+/** One F3 field box from bbox.regions polygon. P16a: always-on label removed
+ * (Ying 12-23 ruling: tooltip is the single info channel; P16c friendly name). */
+function appendFieldAnnotationRect(svg, name, field, idx, box, docType) {
+    if (!shouldRenderOverlayType('field')) return;
+    const style = getFieldAnnotationStyle(field);
+    if (!style) return;
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const rawValue = field && field.value != null ? field.value : '';
+    const valueText = Array.isArray(rawValue) ? '' : String(rawValue);
+    const conf = fieldConfidence(field);
+    const friendlyLabel = fieldLabelFor(name, docType, field);
+
+    const rect = document.createElementNS(svgNS, 'rect');
+    rect.setAttribute('x', box.x1);
+    rect.setAttribute('y', box.y1);
+    rect.setAttribute('width', box.w);
+    rect.setAttribute('height', box.h);
+    rect.setAttribute('fill', style.fill);
+    rect.setAttribute('stroke', style.stroke);
+    rect.setAttribute('stroke-width', '2');
+    rect.setAttribute('rx', '3');
+    if (style.dashed) rect.setAttribute('stroke-dasharray', '6 4');
+    rect.classList.add('svg-annotation');
+    rect.classList.add('svg-field-annotation');
+    rect.dataset.elementType = 'field';
+    rect.dataset.elementIndex = String(idx);
+    rect.dataset.fieldName = String(name);
+    rect.dataset.tooltipData = JSON.stringify({
+        role: 'Field',
+        // P16c: friendly name first (falls back to the raw name).
+        fieldLabel: String(friendlyLabel || name),
+        content: valueText,
+        displayContent: valueText.length > 100 ? valueText.substring(0, 100) + '...' : valueText,
+        bbox: `${box.x1.toFixed(0)}, ${box.y1.toFixed(0)}, ${box.w.toFixed(0)} × ${box.h.toFixed(0)}`,
+        // P3/F1: real confidence (null -> tooltip '—', never a fake 0.0%) + three-state presence.
+        confidence: conf === null ? null : conf * 100,
+        presence: String((field && field.presence) || 'present'),
+    });
+    rect.style.pointerEvents = 'auto';
+    rect.style.cursor = 'pointer';
+    svg.appendChild(rect);
+}
+
+/**
+ * F3 field layer: span channel draws nothing (plan b: page_text offsets have no
+ * screen mapping); only bbox.regions[].polygon is drawn on its page.
+ */
+function renderFieldAnnotations(image, page, blocks) {
+    const result = lastRenderedAnalysisResult;
+    const view = (result && result.view) || {};
+    const fieldsV2 = view.fields_v2;
+    if (!isEnhancedFieldsV2(fieldsV2)) return;
+
+    const svg = document.getElementById('annotationSvgOverlay');
+    if (!svg) return;
+
+    const imgW = Number(blocks && blocks.image_width) || Number(image && image.naturalWidth) || 1;
+    const imgH = Number(blocks && blocks.image_height) || Number(image && image.naturalHeight) || 1;
+    svg.setAttribute('viewBox', `0 0 ${imgW} ${imgH}`);
+
+    const fields = (fieldsV2.fields && typeof fieldsV2.fields === 'object') ? fieldsV2.fields : {};
+    const docType = String(fieldsV2.doc_type || '');
+    const pageNumber = Number(page) || 1;
+    Object.entries(fields).forEach(([name, field], idx) => {
+        if (!field || typeof field !== 'object') return;
+        if (Array.isArray(field.value)) return;
+        const bbox = field.bbox;
+        const regions = bbox && Array.isArray(bbox.regions) ? bbox.regions : [];
+        regions.forEach((region) => {
+            if (!region || Number(region.pageNumber || pageNumber) !== pageNumber) return;
+            const box = polygonToBox(region.polygon);
+            if (!box) return;
+            appendFieldAnnotationRect(svg, name, field, idx, box, docType);
+        });
+    });
+
+    // blocks-empty path returns before the trailing initAnnotationInteractions call;
+    // bind here so field boxes stay clickable when no block payload exists.
+    if (!blocks || !Array.isArray(blocks.blocks) || blocks.blocks.length === 0) {
+        initAnnotationInteractions();
+    }
+}
+
 /**
  * Fetch this page's blocks and draw the annotation overlay, then hand the
  * blocks to the text panel and re-bind the annotation interactions.
@@ -222,7 +362,10 @@ async function renderAnnotationBlocks(image, page) {
     if (!currentTaskId) return;
 
     const blocks = await fetchTaskBlocks(currentTaskId, page);
-    if (!blocks || !Array.isArray(blocks.blocks) || blocks.blocks.length === 0) return;
+    if (!blocks || !Array.isArray(blocks.blocks) || blocks.blocks.length === 0) {
+        renderFieldAnnotations(image, page, blocks);
+        return;
+    }
     setLastFetchedBlocks(blocks);
 
     const svg = document.getElementById('annotationSvgOverlay');
@@ -235,6 +378,8 @@ async function renderAnnotationBlocks(image, page) {
     blocks.blocks.forEach((block, idx) => {
         appendAnnotationRect(svg, block, idx);
     });
+
+    renderFieldAnnotations(image, page, blocks);
 
     if (lastRenderedAnalysisResult) {
         updateContentText(lastRenderedAnalysisResult);
@@ -337,5 +482,19 @@ export function renderTextPreview(result) {
 export function highlightResultItem(elementType, elementIndex) {
     // This would scroll to and highlight the corresponding item in the structure view
     // Implementation depends on structure view structure
+    if (String(elementType) === 'field') {
+        const idx = String(elementIndex);
+        document.querySelectorAll('.kie-field-card[data-field-index]').forEach((card) => {
+            const on = card.dataset.fieldIndex === idx;
+            card.classList.toggle('kie-field-card-active', on);
+            if (on && typeof card.scrollIntoView === 'function') {
+                card.scrollIntoView({ block: 'nearest' });
+            }
+        });
+        document.querySelectorAll('.svg-annotation').forEach((rect) => {
+            const on = rect.dataset.elementType === 'field' && rect.dataset.elementIndex === idx;
+            rect.classList.toggle('svg-annotation-active', on);
+        });
+    }
     console.log('Highlighting:', elementType, elementIndex);
 }

@@ -66,7 +66,19 @@ def test_b2_prompt_rule8_line_enumeration_total_price() -> None:
 
 def test_b2_prompt_low_freq_note_and_rules_10_11() -> None:
     prompt = _load_config()["prompt_template"]
-    assert "payment_method / suggested_tip_percent 为低频字段，票面无则 not_present" in prompt
+    # P11a (pack-p2b-v1 §0.5 Q1): line 9 rewritten -- the word-face ban
+    # replaces the old low-frequency not_present instruction, which was the
+    # pollution root cause (prompt itself commanding placeholder values).
+    assert "禁止填 not_present、none、N/A、unknown 等任何占位词面" in prompt
+    assert "payment_method / suggested_tip_percent 为低频字段" not in prompt
+    # P11b: transaction_type pinned to the English enum set (agentD ruling
+    # 2026-12-23: retail / grocery / meal / gas_station / transport / other).
+    # The enum lives in the schema row, which flows into the prompt via the
+    # {{ schema_json }} placeholder.
+    schema = _load_config()["schema"]
+    assert schema["transaction_type"] == (
+        "交易类型，从票面内容推断分类，输出英文规范枚举：retail / grocery / meal / gas_station / transport / other"
+    )
     assert "字段存在性（presence）" in prompt
     assert '"presence": "not_present"' in prompt
     assert '"presence": "uncertain"' in prompt

@@ -1820,6 +1820,28 @@ body.show-analysis .analyzed-region {
     height: 14px;
 }
 
+/* P12 (pack-p2b-v1): locate button on enhanced field cards (present fields
+   with bbox regions only) -- scrolls the preview to the box and flashes it. */
+.kie-field-locate {
+    margin-left: auto;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-primary);
+    color: var(--text-tertiary);
+    border-radius: var(--radius-sm);
+    width: 20px;
+    height: 20px;
+    line-height: 1;
+    font-size: 0.75rem;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.kie-field-locate:hover {
+    color: var(--accent, #6366f1);
+    border-color: var(--accent, #6366f1);
+}
+
 .kie-field-card-value {
     font-size: 0.9375rem;
     font-weight: 500;
@@ -2564,6 +2586,17 @@ body.show-analysis .analyzed-region {
     filter: drop-shadow(0 0 4px rgba(99,102,241,0.8));
 }
 
+/* P12 (pack-p2b-v1): transient flash on the field box targeted by the
+   field-card locate button. */
+@keyframes svgFieldFlash {
+    0%, 100% { filter: none; }
+    25%, 75% { filter: drop-shadow(0 0 8px rgba(99,102,241,1)); }
+}
+
+.svg-field-flash {
+    animation: svgFieldFlash 0.9s ease-in-out 2;
+}
+
 .annotation-overlay {
     position: absolute;
     border: 2px solid;
@@ -2902,3 +2935,372 @@ body.show-analysis .analyzed-region {
     }
 }
 
+/* ==========================================================================
+   P-KIE-P2 F1/F2/F4/F5 - enhanced KIE result presentation (fields_v2)
+   Pure append: component classes only, no existing rule is modified.
+   ========================================================================== */
+.kie-v2-panels {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.kie-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.kie-panel-title {
+    margin: 0;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+}
+
+.kie-fields-v2 {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.kie-field-card--enhanced .kie-field-card-header {
+    justify-content: space-between;
+    align-items: center;
+}
+
+.kie-field-name {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+}
+
+.kie-field-value {
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    color: var(--text-primary);
+    word-break: break-word;
+    white-space: pre-wrap;
+}
+
+.kie-field-state-note {
+    margin-top: 6px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+}
+
+.kie-field-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+.kie-field-badge--green {
+    background: var(--success-500);
+    color: var(--bg-primary);
+}
+
+.kie-field-badge--yellow {
+    background: var(--warning-500);
+    color: var(--bg-primary);
+}
+
+.kie-field-badge--red {
+    background: var(--error-500);
+    color: var(--text-primary);
+}
+
+.kie-field-badge--gray {
+    background: var(--bg-elevated);
+    color: var(--text-tertiary);
+}
+
+.kie-field-badge--neutral {
+    background: var(--bg-elevated);
+    color: var(--text-secondary);
+}
+
+.kie-field-card--not-present {
+    border-style: dashed;
+    border-color: var(--border-strong);
+}
+
+.kie-field-card--uncertain {
+    border-color: var(--warning-500);
+}
+
+.kie-field-card-active {
+    outline: 2px solid var(--primary-400);
+    outline-offset: 1px;
+}
+
+.kie-line-items-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+}
+
+.kie-line-items-table th {
+    text-align: left;
+    padding: 6px 8px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.kie-line-items-table td {
+    padding: 6px 8px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border-subtle);
+    font-family: var(--font-mono);
+    word-break: break-word;
+}
+
+.kie-line-dot-col {
+    width: 14px;
+    padding-left: 2px;
+    padding-right: 2px;
+}
+
+.kie-line-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--warning-500);
+}
+
+.kie-line-items-empty {
+    padding: 12px;
+    font-size: 0.82rem;
+    color: var(--text-tertiary);
+    text-align: center;
+}
+
+.kie-validation-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.kie-validation-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+}
+
+.kie-validation-equation {
+    font-family: var(--font-mono);
+    word-break: break-word;
+}
+
+.kie-validation-mark {
+    font-weight: 700;
+    min-width: 14px;
+}
+
+.kie-validation-mark--pass {
+    color: var(--success-400);
+}
+
+.kie-validation-mark--fail {
+    color: var(--error-400);
+}
+
+.kie-validation-detail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 2px 0 4px 22px;
+    font-size: 0.74rem;
+    font-family: var(--font-mono);
+    color: var(--text-tertiary);
+}
+
+.kie-validation-detail-note {
+    color: var(--text-secondary);
+}
+
+.kie-result-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.kie-footer-btn {
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-default);
+    background: var(--bg-elevated);
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+
+.kie-footer-btn:hover:not(:disabled) {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+}
+
+.kie-footer-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* P16a (pack-p2b-v1): .svg-field-label removed with the always-on field
+   box labels -- the hover tooltip is the single information channel. */
+
+
+/* ========================================
+   P-KIE-P2 UI-Polish (pack-polish-v1): P2 stat pills / P5 overlay legend /
+   P8 review-list warning state / P4 compact export links
+   ======================================== */
+
+/* P2: three-pill KIE summary (green present / gray not present / cyan mean conf) */
+.kie-stat-pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.kie-stat-pill {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.kie-stat-pill--green {
+    background: rgba(34, 197, 94, 0.12);
+    color: var(--success-600, #16a34a);
+}
+
+.kie-stat-pill--gray {
+    background: var(--bg-tertiary);
+    color: var(--text-tertiary);
+}
+
+.kie-stat-pill--cyan {
+    background: rgba(6, 182, 212, 0.12);
+    color: #0891b2;
+}
+
+.kie-stat-pill--red {
+    background: rgba(244, 63, 94, 0.12);
+    color: var(--danger-600, #e11d48);
+}
+
+.kie-stat-count {
+    font-size: 0.75rem;
+    color: var(--text-tertiary);
+}
+
+/* P5: overlay color-dot legend (Field pink / Line items teal), preview corner */
+.overlay-legend {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    display: flex;
+    gap: 12px;
+    padding: 4px 10px;
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    font-size: 0.7rem;
+    color: var(--text-secondary);
+    pointer-events: none;
+    z-index: 5;
+}
+
+.overlay-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.overlay-legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.overlay-legend-dot--field {
+    background: #6b7280;
+}
+
+.overlay-legend-dot--items {
+    background: #10b981;
+}
+
+/* P8: Review List warning state (N flagged > 0) */
+.kie-footer-btn.kie-review-btn--warn {
+    background: var(--warning-400);
+    border-color: var(--warning-600);
+    color: #1f2937;
+}
+
+.kie-footer-btn.kie-review-btn--warn strong {
+    font-weight: 700;
+}
+
+/* P4: compact single-line export links (replaces the 5-card grid) */
+.export-section--compact {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+}
+
+.export-section--compact .export-title {
+    margin-bottom: 0;
+}
+
+.export-btn--link {
+    display: inline;
+    flex-direction: row;
+    padding: 0;
+    background: none;
+    border: none;
+    color: var(--primary-500, #3b82f6);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.export-btn--link svg {
+    display: none;
+}
+
+.export-btn--link:hover {
+    background: none;
+    color: var(--primary-600, #2563eb);
+}
+
+.export-link-sep {
+    color: var(--text-tertiary);
+    font-size: 0.75rem;
+}

@@ -170,7 +170,13 @@ export function getProcessingOptions() {
 
     const options = {
         document_type: isTableMapping ? 'general' : (isLayout ? 'auto' : selectedMode),
-        enable_layout: isTableMapping ? false : isLayout,
+        // Layout stays on for layout + KIE modes: the fields_v2 bbox region
+        // channel backfills from layout view elements at the envelope stage,
+        // so with layout off every fields_v2 bbox stays null and the overlay
+        // field layer draws nothing (P-KIE-P2 trial precheck fix). This also
+        // matches the dialog note "Layout Analysis runs automatically with
+        // all KIE modes". Table mapping keeps its own digital-PDF path.
+        enable_layout: !isTableMapping,
         enable_table: isTableMapping
             ? true
             : (isLayout ? (document.getElementById('optEnableTable')?.checked ?? true) : true),

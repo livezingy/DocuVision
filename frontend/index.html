@@ -310,6 +310,29 @@
                         <div class="kie-fields-grid" id="contentFieldsList">
                             <!-- KIE fields will be populated here -->
                         </div>
+                        <!-- P-KIE-P2 F1/F2/F4: enhanced fields_v2 presentation (invoice/receipt opt-in) -->
+                        <div class="kie-v2-panels hidden" id="kieV2Panels">
+                            <section class="kie-panel" id="kieFieldsPanel">
+                                <h4 class="kie-panel-title">FIELDS</h4>
+                                <div class="kie-fields-v2" id="contentFieldsV2"></div>
+                            </section>
+                            <section class="kie-panel" id="kieLineItemsPanel">
+                                <h4 class="kie-panel-title">LINE ITEMS</h4>
+                                <div class="kie-line-items" id="contentLineItems"></div>
+                            </section>
+                            <section class="kie-panel" id="kieValidationPanel">
+                                <h4 class="kie-panel-title">VALIDATION</h4>
+                                <div class="kie-validation-list" id="contentValidation"></div>
+                            </section>
+                            <div class="kie-result-footer" id="kieResultFooter">
+                                <button type="button" class="kie-footer-btn" id="btnExportProofPack" disabled
+                                    title="Export Proof Pack (annotated.pdf + report + review list) — available in a follow-up pack">Export Proof Pack</button>
+                                <button type="button" class="kie-footer-btn" id="btnPushSheets" disabled
+                                    title="Google Sheets channel (P-044) — available in a follow-up pack">Push to Google Sheets</button>
+                                <button type="button" class="kie-footer-btn" id="btnReviewList" disabled
+                                    title="Open HITL review list">Review List (0 flagged)</button>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="content-view hidden" id="contentFormulasView">
@@ -349,52 +372,15 @@
                     </div>
                 </div>
 
-                <div class="export-section">
-                    <h4 class="export-title">Export Results</h4>
-                    <div class="export-buttons">
-                        <button class="export-btn" data-format="json">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                                <polyline points="14 2 14 8 20 8"></polyline>
-                            </svg>
-                            JSON
-                        </button>
-                        <button class="export-btn" data-format="csv">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                                <line x1="3" y1="9" x2="21" y2="9"></line>
-                                <line x1="9" y1="21" x2="9" y2="9"></line>
-                            </svg>
-                            CSV
-                        </button>
-                        <button class="export-btn" data-format="markdown">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                                <polyline points="14 2 14 8 20 8"></polyline>
-                                <line x1="16" y1="13" x2="8" y2="13"></line>
-                                <line x1="16" y1="17" x2="8" y2="17"></line>
-                            </svg>
-                            Markdown
-                        </button>
-                        <button class="export-btn" data-format="docx">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                                <polyline points="14 2 14 8 20 8"></polyline>
-                                <line x1="16" y1="13" x2="8" y2="13"></line>
-                                <line x1="16" y1="17" x2="8" y2="17"></line>
-                                <polyline points="10 9 9 9 8 9"></polyline>
-                            </svg>
-                            Word
-                        </button>
-                        <button class="export-btn" data-format="zip" title="Download tables and figure crops as ZIP">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                                <polyline points="7 10 12 15 17 10"></polyline>
-                                <line x1="12" y1="15" x2="12" y2="3"></line>
-                            </svg>
-                            ZIP
-                        </button>
-                    </div>
+                <div class="export-section export-section--compact">
+                    <h4 class="export-title">Export:</h4>
+                    <button class="export-btn export-btn--link" data-format="xlsx" title="Download tables as XLSX (Excel)">XLSX</button>
+                    <span class="export-link-sep">·</span>
+                    <button class="export-btn export-btn--link" data-format="csv">CSV</button>
+                    <span class="export-link-sep">·</span>
+                    <button class="export-btn export-btn--link" data-format="json">JSON</button>
+                    <span class="export-link-sep">·</span>
+                    <button class="export-btn export-btn--link" data-format="zip" title="Download tables and figure crops as ZIP">ZIP</button>
                 </div>
             </aside>
         </main>

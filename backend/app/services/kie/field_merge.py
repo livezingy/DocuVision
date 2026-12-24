@@ -21,6 +21,28 @@ def _is_empty_value(value: Any) -> bool:
     return False
 
 
+# P11c (pack-p2b-v1 §0.5 Q2): placeholder word faces Qwen may emit into
+# `value` despite the prompt ban. Full-match (case-insensitive, after
+# strip) only -- never substring; anything outside the vocabulary passes
+# through untouched. Punctuation variants ("n/a.") are deliberately NOT
+# in the set (agentD ruling 2026-12-23): they fall through to the P9b
+# non-numeric annotation in field_validation. F2 (micro-patch 2026-12-24):
+# the not_present spelling family (underscore / space / hyphen) is collected
+# together under the same full-match rule -- never substring, never regex.
+_WORD_FACE_VALUES = frozenset(
+    {"not_present", "not present", "not-present", "none", "n/a", "n-a", "unknown"}
+)
+
+
+def _strip_word_face(value: Any) -> Any:
+    """Single-point word-face normalization (P11c): in-vocabulary strings
+    collapse to "" so presence resolves to not_present downstream; real
+    values are returned unchanged."""
+    if isinstance(value, str) and value.strip().lower() in _WORD_FACE_VALUES:
+        return ""
+    return value
+
+
 def merge_kie_fields(
     fields_by_page: Dict[str, Dict[str, Any]],
 ) -> Dict[str, Any]:
@@ -227,14 +249,22 @@ def _normalize_row_v2(
             continue
         cell_conf = None
         presence = None
+        word_face = False
         if isinstance(cell, dict) and "value" in cell:
             inner = cell.get("value")
+            word_face = (
+                isinstance(inner, str)
+                and inner.strip().lower() in _WORD_FACE_VALUES
+            )
+            if word_face:
+                inner = ""
             cell_conf = _coerce_confidence(cell.get("confidence"))
             presence = cell.get("presence")
             if presence not in PRESENCE_ENUM:
                 presence = None
         else:
-            inner = cell
+            inner = _strip_word_face(cell)
+            word_face = inner == "" and isinstance(cell, str)
         if cell_conf is None and row_low and not _is_empty_value(inner):
             cell_conf = _ROW_LOW_CONFIDENCE_DEFAULT
         if presence is None:
@@ -244,6 +274,10 @@ def _normalize_row_v2(
                 presence = PRESENCE_UNCERTAIN
             else:
                 presence = PRESENCE_PRESENT
+        if word_face:
+            # Model-claimed "present" on a placeholder word face is not
+            # trusted: collapse to not_present (P11 acceptance ①).
+            presence = PRESENCE_NOT_PRESENT
         normalized[str(col)] = {
             "value": inner,
             "confidence": cell_conf,
@@ -284,6 +318,9 @@ def normalize_v2(
       empty-value label-signal branch when page_text is provided).
     - v1 plain-value input: wrapped per the pinned mapping (non-empty ->
       present / empty -> not_present, confidence=None).
+    - Word-face values (P11c): placeholder strings ("not_present", "none",
+      "n/a", "n-a", "unknown" -- case-insensitive full match) collapse to
+      "" with presence=not_present, regardless of a model-claimed presence.
     - non-field keys (raw_output / output_format / _infer_ms) are dropped.
     """
     if not isinstance(raw_fields, dict):
@@ -298,6 +335,12 @@ def normalize_v2(
             continue
         if isinstance(val, dict) and "value" in val:
             inner = val.get("value")
+            word_face = (
+                isinstance(inner, str)
+                and inner.strip().lower() in _WORD_FACE_VALUES
+            )
+            if word_face:
+                inner = ""
             conf = _coerce_confidence(val.get("confidence"))
             presence = val.get("presence")
             if presence not in PRESENCE_ENUM:
@@ -317,6 +360,10 @@ def normalize_v2(
                     field_name=key,
                     label_aliases=label_aliases,
                 )
+            if word_face:
+                # Model-claimed "present" on a placeholder word face is not
+                # trusted: collapse to not_present (P11 acceptance ①).
+                presence = PRESENCE_NOT_PRESENT
             fields[key] = {
                 "value": inner,
                 "confidence": conf,
@@ -325,6 +372,7 @@ def normalize_v2(
             }
             continue
         # v1 plain value: pinned empty/real mapping, confidence=None
+        val = _strip_word_face(val)
         fields[key] = {
             "value": val,
             "confidence": None,

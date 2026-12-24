@@ -1,4 +1,6 @@
-# Pro GPU — cuSPARSELt (required by PyTorch cu124: libcusparseLt.so.0).
-# Installed with requirements-gpu-nvidia.txt after Paddle cu129 re-pin.
+# Pro GPU — cuSPARSELt (libcusparseLt.so.0) post-check after Paddle cu129 install.
+# Paddle 3.3.0 cu129 pulls nvidia-cusparselt-cu12==0.7.1; torch 2.6.0+cu124
+# requires ==0.6.2. Pin back to torch's version (verified on the A10 stack).
+# Install LAST, after requirements-gpu-torch.txt and Paddle cu129.
 
 nvidia-cusparselt-cu12==0.6.2

@@ -157,9 +157,12 @@ def test_word_face_values_collapsed_to_not_present_p11() -> None:
         "payment_method": "N/A",
         "note": {"value": "None", "confidence": 0.9},
         "salesperson": {"value": "unknown", "confidence": 0.8, "presence": "present"},
+        # F2 (micro-patch): not_present spelling family -- space / hyphen.
+        "payment_terms": {"value": "not present", "confidence": 0.9, "presence": "present"},
+        "delivery_terms": {"value": "NOT-PRESENT", "confidence": 0.9, "presence": "present"},
     }
     fields = normalize_v2(raw, "receipt")["fields"]
-    for name in ("tip", "payment_method", "note", "salesperson"):
+    for name in ("tip", "payment_method", "note", "salesperson", "payment_terms", "delivery_terms"):
         assert fields[name]["value"] == ""
         assert fields[name]["presence"] == PRESENCE_NOT_PRESENT
 

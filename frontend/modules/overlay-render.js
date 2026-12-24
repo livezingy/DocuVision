@@ -2,10 +2,8 @@
  * Document overlay rendering (v1.8.3 B3) - domain module (D10).
  *
  * The geometry half (normalizeAnnotationBbox / bboxFromPolygon / normalizeCoordSpace /
- * normalizeBboxToImageMatrix / remapBboxToImageSpace) used to live in utils/geometry.js
- * (B0b) and was retired in v1.9 S4: the module had no production importer left, so those
- * helpers no longer exist anywhere - the rendering half below is self-contained. It was
- * moved verbatim from app.js.
+ * normalizeBboxToImageMatrix / remapBboxToImageSpace) was retired in v1.9 S4 (no importer);
+ * the self-contained rendering half below was moved verbatim from app.js.
  *
  * Cross-domain deps are injected at boot because F3 forbids domain->domain imports:
  *   - D5 preview-paging: previewHelpers / resolveResultPageCount /
@@ -228,15 +226,19 @@ function isEnhancedFieldsV2(fieldsV2) {
     return FIELD_ENHANCED_DOC_TYPES.includes(String(fieldsV2.doc_type || '').toLowerCase());
 }
 
-/** A.3 field coloring: conf bands + uncertain dashed; not_present never draws.
- * P14 (pack-p2b-v1): conf checked on the RAW value -- the old Number() coercion
- * turned null into 0 (finite), leaving the gray branch unreachable (red boxes). */
+/** F1: shared raw-confidence reader for box color (P14) and tooltip; null/''/non-numeric -> null (never Number(null)=0). */
+export function fieldConfidence(field) {
+    const raw = field && field.confidence;
+    return raw == null || raw === '' || !Number.isFinite(raw) ? null : raw;
+}
+
+/** P14: box color uses the same raw-confidence reader; uncertain dashed, not_present never draws. */
 export function getFieldAnnotationStyle(field) {
     const presence = String((field && field.presence) || 'present');
     if (presence === 'not_present') return null;
     if (presence === 'uncertain') return { stroke: '#f59e0b', fill: 'rgba(245,158,11,0.10)', dashed: true };
-    const conf = field && field.confidence;
-    if (!Number.isFinite(conf)) return { stroke: '#6b7280', fill: 'rgba(107,114,128,0.08)', dashed: false };
+    const conf = fieldConfidence(field);
+    if (conf === null) return { stroke: '#6b7280', fill: 'rgba(107,114,128,0.08)', dashed: false };
     if (conf >= 0.9) return { stroke: '#22c55e', fill: 'rgba(34,197,94,0.10)', dashed: false };
     if (conf >= 0.6) return { stroke: '#f59e0b', fill: 'rgba(245,158,11,0.10)', dashed: false };
     return { stroke: '#f43f5e', fill: 'rgba(244,63,94,0.10)', dashed: false };
@@ -268,10 +270,8 @@ function polygonToBox(polygon) {
     return { x1, y1, w: x2 - x1, h: y2 - y1 };
 }
 
-/** One F3 field box built from a bbox.regions polygon. P16a (pack-p2b-v1):
- * the always-on `name: value` label is removed (Ying 12-23 ruling: information
- * goes to hover) -- the tooltip is the single channel, its Field row shows the
- * friendly label (P16c, via the injected fieldLabelFor). */
+/** One F3 field box from bbox.regions polygon. P16a: always-on label removed
+ * (Ying 12-23 ruling: tooltip is the single info channel; P16c friendly name). */
 function appendFieldAnnotationRect(svg, name, field, idx, box, docType) {
     if (!shouldRenderOverlayType('field')) return;
     const style = getFieldAnnotationStyle(field);
@@ -279,7 +279,7 @@ function appendFieldAnnotationRect(svg, name, field, idx, box, docType) {
     const svgNS = 'http://www.w3.org/2000/svg';
     const rawValue = field && field.value != null ? field.value : '';
     const valueText = Array.isArray(rawValue) ? '' : String(rawValue);
-    const conf = Number(field && field.confidence);
+    const conf = fieldConfidence(field);
     const friendlyLabel = fieldLabelFor(name, docType, field);
 
     const rect = document.createElementNS(svgNS, 'rect');
@@ -304,8 +304,8 @@ function appendFieldAnnotationRect(svg, name, field, idx, box, docType) {
         content: valueText,
         displayContent: valueText.length > 100 ? valueText.substring(0, 100) + '...' : valueText,
         bbox: `${box.x1.toFixed(0)}, ${box.y1.toFixed(0)}, ${box.w.toFixed(0)} × ${box.h.toFixed(0)}`,
-        // P3 (pack-polish): real confidence (null -> tooltip '—', never a fake 0.0%) + three-state presence.
-        confidence: Number.isFinite(conf) ? conf * 100 : null,
+        // P3/F1: real confidence (null -> tooltip '—', never a fake 0.0%) + three-state presence.
+        confidence: conf === null ? null : conf * 100,
         presence: String((field && field.presence) || 'present'),
     });
     rect.style.pointerEvents = 'auto';

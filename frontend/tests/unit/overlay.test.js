@@ -11,7 +11,7 @@
  * Uses jsdom (vitest's default browser-like environment) to simulate the DOM.
  */
 import { describe, it, expect } from 'vitest';
-import { getFieldAnnotationStyle } from '../../modules/overlay-render.js';
+import { getFieldAnnotationStyle, fieldConfidence } from '../../modules/overlay-render.js';
 
 describe('getFieldAnnotationStyle P14 gray for missing confidence', () => {
     it('null confidence -> neutral gray (regression: Number(null)=0 must not hit the red band)', () => {
@@ -19,6 +19,10 @@ describe('getFieldAnnotationStyle P14 gray for missing confidence', () => {
         expect(style.stroke).toBe('#6b7280');
         expect(style.dashed).toBe(false);
         expect(style.stroke).not.toBe('#f43f5e');
+        // F1: shared reader must keep null for tooltip (no fake 0.0%).
+        expect(fieldConfidence({ confidence: null })).toBeNull();
+        expect(fieldConfidence({ confidence: '' })).toBeNull();
+        expect(fieldConfidence({ confidence: 'high' })).toBeNull();
     });
 
     it('undefined confidence -> neutral gray', () => {
@@ -34,6 +38,9 @@ describe('getFieldAnnotationStyle P14 gray for missing confidence', () => {
         expect(getFieldAnnotationStyle({ confidence: 0.7, presence: 'present' }).stroke).toBe('#f59e0b');
         expect(getFieldAnnotationStyle({ confidence: 0.3, presence: 'present' }).stroke).toBe('#f43f5e');
         expect(getFieldAnnotationStyle({ confidence: 0, presence: 'present' }).stroke).toBe('#f43f5e');
+        // F1: real confidence survives the shared reader for tooltip percent.
+        expect(fieldConfidence({ confidence: 0.95 }) * 100).toBe(95);
+        expect(fieldConfidence({ confidence: 0 })).toBe(0);
     });
 
     it('uncertain keeps the yellow dashed style; not_present never draws', () => {

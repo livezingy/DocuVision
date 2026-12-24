@@ -26,9 +26,11 @@ def _is_empty_value(value: Any) -> bool:
 # strip) only -- never substring; anything outside the vocabulary passes
 # through untouched. Punctuation variants ("n/a.") are deliberately NOT
 # in the set (agentD ruling 2026-12-23): they fall through to the P9b
-# non-numeric annotation in field_validation.
+# non-numeric annotation in field_validation. F2 (micro-patch 2026-12-24):
+# the not_present spelling family (underscore / space / hyphen) is collected
+# together under the same full-match rule -- never substring, never regex.
 _WORD_FACE_VALUES = frozenset(
-    {"not_present", "none", "n/a", "n-a", "unknown"}
+    {"not_present", "not present", "not-present", "none", "n/a", "n-a", "unknown"}
 )
 
 

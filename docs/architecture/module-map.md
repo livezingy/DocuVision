@@ -1,7 +1,8 @@
 # DocuVision Module Map（当前态模块地图）
 
 > Status: living — 结构变化时同步（owning 行见 `docs/agent-ops/core/doc-sync.md`）
-> 最近对照：v1.14.0 / main 3a017ba（2026-12-18，P-054 会计导出摄取批 1–3 合入 #134：accounting 域 5 文件 + `POST /api/v1/accounting/ingest`；本 PR base = 3a017ba，合入 merge 0f19b48）；
+> 最近对照：v1.14.0 / feat/kie-presentation-p1 @ main 494ee96（2026-12-21，P-KIE-P1 pack v2 B6：kie 域新增 `field_bbox.py` = bbox 对齐回填叶，service_domain_map 同 commit 登记；不切版，版本行沿 v1.14.0）；
+> 前次对照：v1.14.0 / main 3a017ba（2026-12-18，P-054 会计导出摄取批 1–3 合入 #134：accounting 域 5 文件 + `POST /api/v1/accounting/ingest`；本 PR base = 3a017ba，合入 merge 0f19b48）；
 > 共享叶 6 叶封册；P-039 main/runtime paddle import 惰性化（本机 TestClient 面解锁）；P-040 formula 链路修复重做
 > （页感知 PDF ROI / formula_number 并轨 / envelope 原位替换 + $$..$$ 进正文）；P-041 webhook e2e 云验 PASS。
 > 契约变更 = confidence Optional[float]（键消失语义）+ 公式进正文；路由 49 守恒（openapi 快照口径）；
@@ -95,7 +96,7 @@ core/ · models/ · packages/（L4 叶子；packages 独立可安装）
 | formula | backend/app/services/{formula_service,formula_engine,formula_adapt}.py（3 文件） | 公式区域提取：服务门面（formula_service：recognize 两级阈值编排）/ 引擎 Mixin（formula_engine：PaddleX formula_recognition 惰性生命周期 + 整页/ROI 推理链）/ 纯适配叶（formula_adapt），批 7 拆出 | — | — |
 | ocr | backend/app/services/ocr_service.py | OCR 引擎封装 | docuvision-system-design.md §3.2–3.4 | — |
 | seal | backend/app/services/seal_service.py | 印章区域提取 | — | — |
-| kie | backend/app/services/kie/{KieManager,__init__,azure_schema,field_merge,field_validation,kie_field_metrics,kie_pages,query_fields,schema_mapping,schema_templates,text_first,value_typer}.py（12 文件） + backend/app/services/{kie_fields_update,kie_qwen_service}.py（2 文件） | KIE 字段抽取/合并/校验/模板/映射配置/指标 | kie.md、kie-custom-fields.md | — |
+| kie | backend/app/services/kie/{KieManager,__init__,azure_schema,field_bbox,field_merge,field_validation,kie_field_metrics,kie_pages,query_fields,schema_mapping,schema_templates,text_first,value_typer}.py（13 文件） + backend/app/services/{kie_fields_update,kie_qwen_service}.py（2 文件） | KIE 字段抽取/合并/校验/模板/映射配置/指标 | kie.md、kie-custom-fields.md | — |
 | evidence | backend/app/services/evidence/{__init__,findings_schema,gate,grounding,normalize,verifier}.py（6 文件） | 证据门禁与 grounding（三闸 / V0-V6 梯 / text-first；HITL 候选以数据出口，入队在 orchestration/steps/governance 组合点——批 11 倒置，evidence->hitl 边消解） | evidence-layer.md | — |
 | hitl | backend/app/services/{hitl_policy,hitl_queue}.py（2 文件） | 人工复核策略与队列 | v1.5-roadmap.md（hitl_queue） | — |
 | batch | backend/app/services/{batch_service,batch_models,batch_runner,batch_export_service,per_order_export_service,sheets_export_service}.py（6 文件） | 批量任务管理与导出打包：数据模型（batch_models）/ 运行控制 Mixin（batch_runner：处理循环 + pause/resume/cancel + 完成回调注入点，批 8 拆出——webhook 派发经 routers/batch.py on_complete 注入，batch->infra 冻结边消解）/ Sheets 直写（sheets_export_service：映射结果行按 task_id 幂等 upsert 目标 Sheet，凭据仅参数注入）/ per-order 拆分导出（per_order_export_service：每单一 CSV 复用 render_csv，确定性文件名重跑不重文件，ERP watch 落可配置目录） | v1.5-roadmap.md | — |

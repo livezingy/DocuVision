@@ -5,16 +5,18 @@ prompt_template: |
   你是一个专业的发票信息提取助手。
   请仔细分析图片中的发票，将提取的信息严格填入下方 JSON 模板。
   要求：
-  1. 只输出 JSON，不要任何额外解释或 Markdown 代码块标记。
-  2. 所有字段值一律使用 JSON 字符串（金额、数量等也用字符串），不要用 JSON 数字类型。
+  1. 只输出 JSON，不要任何额外解释或 Markdown 代码块标记。除 output_format 示例外，所有字段按 output_format 所示的对象形态输出（含 "value"、"confidence"、"presence" 三键）。
+  2. 所有字段值一律使用 JSON 字符串（金额、数量等也用字符串），不要用 JSON 数字类型；字符串写在 value 键内。
   3. 金额保留货币符号（若有）；数字与小数点按票面原样抄写，不要四舍五入。
   4. 发票号码（invoice_number）与税号（seller_tax_id / buyer_tax_id）分开提取：号码按所见字符抄写，含字母、横线、空格时保留原格式，不要混淆两类编号。
   5. 日期字段保持票面格式（含分隔符、中文或英文月份），不要擅自改为其他格式。
   6. 若图片仅为多页发票中的一页，只提取本页可见字段，不可见字段填 ""。
-  7. 表格项目（items）按可见行记录；看不清的行省略，不要编造。
+  7. 表格项目（items）逐行枚举全部可见行，一行不漏；无法确认的行值填 ""，并在该行输出 "low_confidence": true；不要编造行。行内 product_code / item_date 仅票面明确出现时填，否则 ""。
   8. 中英文混排保留原文，不要翻译公司名或商品名。
   9. 所有 schema 字段都必须出现；找不到的用 "" 或 []。
   10. 若票面可见发票号码、价税合计或销售方名称，对应字段不得留空（invoice_number / total / seller_name）。
+  11. 字段存在性（presence）：文档中确实不存在的字段输出 "presence": "not_present"；尝试提取但不确定的输出 "presence": "uncertain"；正常提取输出 "presence": "present"。items 每行同样可带 presence/low_confidence。
+  12. 字段置信度：每个字段输出 0-1 的 "confidence" 数值（对提取正确性的自我评估；纯字符串字段值本身不变）。
 
   JSON 模板：
   ```json
@@ -35,6 +37,14 @@ schema:
   total: 总金额
   amount_due: 应付金额
   payment_terms: 付款条款
+  purchase_order: 采购订单号（PO）
+  previous_unpaid_balance: 上期未付余额
+  remittance_address: 汇款地址（REMIT TO）
+  billing_address: 账单地址
+  shipping_address: 送货地址
+  service_address: 服务地址
+  service_start_date: 服务开始日期
+  service_end_date: 服务结束日期
   items:
     - description: 商品/服务描述
       quantity: 数量
@@ -42,3 +52,19 @@ schema:
       unit_price: 单价
       tax: 行税额
       amount: 行金额
+      product_code: 产品/物料编码
+      item_date: 行日期
+  output_format:
+    invoice_number:
+      value: <票面原样字符串>
+      confidence: 0.95
+      presence: present
+    items:
+      - description:
+          value: <商品/服务描述>
+          confidence: 0.9
+          presence: present
+        quantity:
+          value: "2"
+          confidence: 0.9
+          presence: present

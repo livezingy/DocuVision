@@ -60,7 +60,87 @@ function buildQuality(options = {}) {
   }
 }
 
+/**
+ * Minimal real-shape enhanced invoice result (fields_v2 schema_version:2).
+ * Mirrors the P3 trial envelope: 3 scalar top-level fields (2 present with
+ * confidence=null, 1 not_present), 2 line-item rows, 2 passing conservation
+ * equations, and bbox.regions polygons for the F3 field overlay layer.
+ */
+function mockEnhancedInvoice() {
+  const region = (x1, y1, x2, y2) => ({
+    pageNumber: 1,
+    polygon: [x1, y1, x2, y1, x2, y2, x1, y2],
+  });
+  const field = (value, presence = 'present', regions = null) => ({
+    value,
+    confidence: null,
+    presence,
+    bbox: regions ? { regions } : null,
+  });
+  const lineRow = (description, quantity, amount) => ({
+    description: { value: description, confidence: 0.9, presence: 'present' },
+    quantity: { value: quantity, confidence: 0.9, presence: 'present' },
+    unit: { value: 'hours', confidence: null, presence: 'present' },
+    unit_price: { value: '30.00', confidence: null, presence: 'present' },
+    tax: { value: '6.00', confidence: null, presence: 'present' },
+    amount: { value: amount, confidence: null, presence: 'present' },
+  });
+  return {
+    document_info: { pages: 1, file_name: 'sample-invoice.png' },
+    layout: { total_pages: 1 },
+    text_blocks: [{ content: 'INV-100', page: 1 }],
+    // Two detected tables: p1_e7 is the line-items table consumed by
+    // fields_v2.fields.items; p1_e8 is header metadata surfaced by Package A.
+    tables: [
+      {
+        id: 'p1_e7',
+        data: [
+          ['DATE', 'ITEM CODE', 'DESCRIPTION', 'QTY', 'UM', 'PRICE', 'TAX', 'AMOUNT'],
+          ['3/4/2021', 'A123', 'Consulting Services', '2', 'hours', '$30.00', '$6.00', '$60.00'],
+          ['3/5/2021', 'B456', 'Document Fee', '3', '', '$10.00', '$3.00', '$30.00'],
+        ],
+      },
+      {
+        id: 'p1_e8',
+        data: [
+          ['SALESPERSON', 'P.O.NUMBER', 'REQUISITIONER', 'SHIPPED VIA', 'F.O.B.POINT', 'TERMS'],
+          ['', 'PO-3333', '', '', '', ''],
+        ],
+      },
+    ],
+    kie_validation_conservation: [
+      { equation: 'subtotal == sum(items.amount)', lhs: 100.0, rhs: 100.0, passed: true },
+      { equation: 'len(items) == sum_items_count', lhs: 2, rhs: 2, passed: true },
+    ],
+    view: {
+      fields: {},
+      fields_v2: {
+        schema_version: 2,
+        doc_type: 'invoice',
+        fields: {
+          invoice_number: field('INV-100', 'present', [region(10, 10, 120, 30)]),
+          seller_tax_id: field('', 'not_present'),
+          total: field('110.00', 'present', [region(10, 60, 90, 80)]),
+          items: {
+            value: [lineRow('Consulting Services', '2', '60.00'), lineRow('Document Fee', '3', '30.00')],
+            confidence: null,
+            presence: 'present',
+            bbox: null,
+          },
+        },
+      },
+    },
+    quality: {
+      ...buildQuality({ qualityPreset: 'kie_ok' }),
+      kie_items_count: 2,
+    },
+  };
+}
+
 function mockResult(pageCount, options = {}) {
+  if (options.qualityPreset === 'enhanced_invoice') {
+    return mockEnhancedInvoice();
+  }
   const base = {
     document_info: { pages: pageCount, file_name: 'sample.pdf' },
     layout: { total_pages: pageCount },
@@ -130,7 +210,7 @@ function mockHealthPayload(apiVersion = '1.4.0') {
  * @param {string} [options.suggestedDocumentType] classifier hint shown as non-binding UI suggestion (default 'auto' = hidden)
  * @param {number} [options.classificationConfidence] 0-1 confidence for the suggestion (default 0 = hidden)
  * @param {string} [options.apiVersion]
- * @param {string} [options.qualityPreset] backfill | kie_ok | kie_failed (default = non-KIE run)
+ * @param {string} [options.qualityPreset] backfill | kie_ok | kie_failed | enhanced_invoice (default = non-KIE run)
  */
 async function installProApiMocks(page, options = {}) {
   const pageCount = options.pageCount ?? 1;

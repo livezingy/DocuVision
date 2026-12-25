@@ -5,6 +5,9 @@
  * the field-card -> overlay highlight linkage.
  */
 import { beforeEach, describe, it, expect, vi } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
     FIELD_CONF_HIGH,
     FIELD_CONF_LOW,
@@ -22,8 +25,15 @@ import {
     aggregateFieldStats,
     fieldLabelFor,
     initResultPanelsFields,
+    setRightPanelMode,
     updateContentFields,
+    otherDetectedTables,
+    renderOtherTables,
+    updateOtherTables,
 } from '../../modules/result-panels/fields.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const modulesDir = path.resolve(here, '..', '..', 'modules');
 
 function makeInvoiceResult() {
     return {
@@ -62,6 +72,9 @@ function setupFieldsDom() {
         <div class="kie-v2-panels hidden" id="kieV2Panels">
           <div class="kie-fields-v2" id="contentFieldsV2"></div>
           <div class="kie-line-items" id="contentLineItems"></div>
+          <section class="kie-panel hidden" id="kieOtherTablesPanel">
+            <div class="kie-other-tables" id="kieOtherTables"></div>
+          </section>
         </div>
       </div>`;
 }
@@ -380,5 +393,114 @@ describe('FIELD_LABELS / fieldLabelFor (P7)', () => {
         updateContentFields(makeInvoiceResult());
         const card = document.querySelector('#contentFieldsV2 .kie-field-card[data-field-name="invoice_number"]');
         expect(card.textContent).toContain('Invoice Number');
+    });
+});
+
+describe('P3 setRightPanelMode (enhanced five-segment direct output)', () => {
+    function setupRightPanelDom() {
+        document.body.innerHTML = `
+          <div class="result-main-view active" id="contentView">
+            <div class="content-sub-tabs">
+              <button class="content-sub-tab active" data-content="text"></button>
+              <button class="content-sub-tab" data-content="fields" id="tabBtnFields"></button>
+            </div>
+            <div class="content-view active" id="contentTextView"></div>
+            <div class="content-view" id="contentFieldsView">
+              <div class="kie-meta-line" id="contentFieldsMeta"></div>
+              <div class="kie-fields-grid hidden" id="contentFieldsList"></div>
+              <div class="kie-v2-panels hidden" id="kieV2Panels">
+                <div class="kie-fields-v2" id="contentFieldsV2"></div>
+                <div class="kie-line-items" id="contentLineItems"></div>
+              </div>
+            </div>
+          </div>`;
+    }
+
+    beforeEach(setupRightPanelDom);
+
+    it('enhanced result hides the sub-tab bar and forces the fields view active', () => {
+        setRightPanelMode(makeInvoiceResult());
+        expect(document.querySelector('.content-sub-tabs').classList.contains('hidden')).toBe(true);
+        expect(document.getElementById('contentFieldsView').classList.contains('active')).toBe(true);
+        expect(document.getElementById('contentFieldsView').classList.contains('hidden')).toBe(false);
+        expect(document.getElementById('contentTextView').classList.contains('active')).toBe(false);
+        expect(document.getElementById('tabBtnFields').classList.contains('active')).toBe(true);
+    });
+
+    it('non-enhanced result restores the sub-tab bar (legacy tab architecture)', () => {
+        setRightPanelMode(makeInvoiceResult());
+        setRightPanelMode({ view: { fields: { total: '$1' } } });
+        expect(document.querySelector('.content-sub-tabs').classList.contains('hidden')).toBe(false);
+    });
+});
+
+describe('P3 single judgment source (structural invariant)', () => {
+    function readModule(rel) {
+        return fs.readFileSync(path.join(modulesDir, rel), 'utf8');
+    }
+
+    it('shell/ui.js never imports or re-evaluates isEnhancedFieldsResult', () => {
+        expect(readModule('shell/ui.js')).not.toContain('isEnhancedFieldsResult');
+    });
+
+    it('fields.js declares both setRightPanelMode and isEnhancedFieldsResult (same-file source)', () => {
+        const src = readModule('result-panels/fields.js');
+        expect(src).toContain('export function isEnhancedFieldsResult');
+        expect(src).toContain('export function setRightPanelMode');
+    });
+});
+
+describe('Package A: other detected tables (additive section)', () => {
+    function withTables() {
+        const result = makeInvoiceResult();
+        result.tables = [
+            {
+                id: 'p1_e7',
+                data: [
+                    ['DATE', 'ITEM CODE', 'DESCRIPTION', 'QTY', 'UM', 'PRICE', 'TAX', 'AMOUNT'],
+                    ['3/4/2021', 'A123', 'Consulting Services', '2', 'hours', '$30.00', '$6.00', '$60.00'],
+                    ['3/5/2021', 'B456', 'Document Fee', '3', '', '$10.00', '$3.00', '$30.00'],
+                ],
+            },
+            {
+                id: 'p1_e8',
+                data: [
+                    ['SALESPERSON', 'P.O.NUMBER', 'REQUISITIONER'],
+                    ['', 'PO-3333', ''],
+                ],
+            },
+        ];
+        return result;
+    }
+
+    it('excludes the line-items table by header + row count, keeps metadata tables', () => {
+        expect(otherDetectedTables(withTables()).map((t) => t.id)).toEqual(['p1_e8']);
+        expect(otherDetectedTables(makeInvoiceResult())).toEqual([]);
+    });
+
+    it('renders collapsed details with escaped cell data, or empty when N=0', () => {
+        const result = withTables();
+        result.tables[1].data[1][1] = '<script>PO-3333</script>';
+        const html = renderOtherTables(result);
+        expect(html).toContain('<details class="kie-other-tables-details">');
+        expect(html).toContain('Other Detected Tables (1)');
+        expect(html).not.toContain(' open>');
+        expect(html).toContain('&lt;script&gt;PO-3333&lt;/script&gt;');
+        expect(html).not.toContain('<script>');
+        expect(renderOtherTables(makeInvoiceResult())).toBe('');
+    });
+
+    it('updateOtherTables toggles panel visibility and clears non-enhanced leftovers', () => {
+        setupFieldsDom();
+        const panel = document.getElementById('kieOtherTablesPanel');
+        const host = document.getElementById('kieOtherTables');
+        updateOtherTables(withTables());
+        expect(panel.classList.contains('hidden')).toBe(false);
+        expect(host.textContent).toContain('Other Detected Tables (1)');
+        updateOtherTables(makeInvoiceResult());
+        expect(panel.classList.contains('hidden')).toBe(true);
+        expect(host.innerHTML).toBe('');
+        updateOtherTables({ view: { fields: {} }, tables: withTables().tables });
+        expect(panel.classList.contains('hidden')).toBe(true);
     });
 });

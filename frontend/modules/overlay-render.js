@@ -186,8 +186,8 @@ function appendAnnotationRect(svg, block, idx) {
     const role = formatAzureRoleLabel(type);
     const text = String(block.text || block.content || '');
     const displayContent = text.length > 100 ? text.substring(0, 100) + '...' : text;
-    const rawConf = Number(block.confidence || 0);
-    const confidencePercent = rawConf > 1 ? rawConf : rawConf * 100;
+    const rawConf = fieldConfidence(block);
+    const confidencePercent = rawConf === null ? null : (rawConf > 1 ? rawConf : rawConf * 100);
     const bboxStr = `${x1.toFixed(0)}, ${y1.toFixed(0)}, ${w.toFixed(0)} × ${h.toFixed(0)}`;
 
     const readingOrder = Number(block.reading_order);

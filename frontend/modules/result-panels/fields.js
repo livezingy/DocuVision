@@ -331,6 +331,66 @@ export function renderLineItems(fields, docType, quality) {
     return html;
 }
 
+/**
+ * Package A: tables detected by the layout/table engine but not consumed by
+ * fields_v2.fields.items. Exclusion criterion = header matches >=2 line-column
+ * keys of the doc type AND data row count equals items.value.length.
+ */
+export function otherDetectedTables(result) {
+    const tables = result && Array.isArray(result.tables) ? result.tables : [];
+    const fieldsV2 = ((result && result.view) || {}).fields_v2 || {};
+    const fields = (fieldsV2.fields && typeof fieldsV2.fields === 'object') ? fieldsV2.fields : {};
+    const items = fields.items && Array.isArray(fields.items.value) ? fields.items.value : [];
+    const lineKeys = lineColumnsForDocType(fieldsV2.doc_type).map((col) => col.key);
+    if (!lineKeys.length) return [];
+    return tables.filter((table) => {
+        if (!table || typeof table !== 'object') return false;
+        const data = Array.isArray(table.data) ? table.data : [];
+        const header = data.length && Array.isArray(data[0])
+            ? data[0].map((cell) => String(cell == null ? '' : cell).trim().toLowerCase())
+            : [];
+        const hits = lineKeys.filter((key) => header.includes(key)).length;
+        return !(hits >= 2 && Math.max(0, data.length - 1) === items.length);
+    });
+}
+
+/** HTML of the collapsed "Other Detected Tables (N)" section; '' when N=0. */
+export function renderOtherTables(result) {
+    const tables = otherDetectedTables(result);
+    if (!tables.length) return '';
+    const blocks = tables.map((table, idx) => {
+        const data = Array.isArray(table.data) ? table.data : [];
+        const rows = data.filter((row) => Array.isArray(row));
+        const caption = `Table ${idx + 1}${table.id ? ` · ${table.id}` : ''}`;
+        let body = '<div class="kie-other-table-empty">No cell data available</div>';
+        if (rows.length) {
+            const cols = rows.reduce((max, row) => Math.max(max, row.length), 0);
+            body = '<table class="kie-other-table"><tbody>';
+            rows.forEach((row, rowIdx) => {
+                body += '<tr>';
+                for (let c = 0; c < cols; c += 1) {
+                    const text = escapeHtml(row[c] == null ? '' : String(row[c]));
+                    body += rowIdx === 0 ? `<th>${text}</th>` : `<td>${text}</td>`;
+                }
+                body += '</tr>';
+            });
+            body += '</tbody></table>';
+        }
+        return `<div class="kie-other-table-item"><div class="kie-other-table-caption">${escapeHtml(caption)}</div>${body}</div>`;
+    });
+    return `<details class="kie-other-tables-details"><summary>Other Detected Tables (${tables.length})</summary>${blocks.join('')}</details>`;
+}
+
+/** Update the additive OTHER DETECTED TABLES panel (hidden when N=0 or non-enhanced). */
+export function updateOtherTables(result) {
+    const panel = document.getElementById('kieOtherTablesPanel');
+    const host = document.getElementById('kieOtherTables');
+    if (!panel || !host) return;
+    const html = isEnhancedFieldsResult(result) ? renderOtherTables(result) : '';
+    host.innerHTML = html;
+    panel.classList.toggle('hidden', !html);
+}
+
 function bindFieldCardClicks(fieldsHost) {
     const cards = fieldsHost.querySelectorAll('.kie-field-card[data-field-index]');
     cards.forEach((card) => {
@@ -351,6 +411,36 @@ function bindFieldCardClicks(fieldsHost) {
     });
 }
 
+/**
+ * P-KIE-P3: switch the right panel between the enhanced five-segment direct
+ * output (content sub-tab bar hidden + FIELDS view forced active) and the
+ * legacy tabbed architecture (sub-tab bar restored). Judgment source stays
+ * isEnhancedFieldsResult in this module - shell/ui.js neither imports nor
+ * re-evaluates it (single-source invariant).
+ */
+export function setRightPanelMode(result) {
+    const enhanced = isEnhancedFieldsResult(result);
+    const subTabsBar = document.querySelector('.content-sub-tabs');
+    if (subTabsBar) subTabsBar.classList.toggle('hidden', enhanced);
+    if (!enhanced) return;
+
+    document.querySelectorAll('.content-sub-tab').forEach((btn) => btn.classList.remove('active'));
+    const fieldsBtn = document.getElementById('tabBtnFields');
+    if (fieldsBtn) {
+        fieldsBtn.classList.remove('hidden');
+        fieldsBtn.classList.add('active');
+    }
+
+    const fieldsView = document.getElementById('contentFieldsView');
+    document.querySelectorAll('.content-view').forEach((view) => {
+        view.classList.remove('active');
+        if (view === fieldsView) {
+            view.classList.add('active');
+            view.classList.remove('hidden');
+        }
+    });
+}
+
 /** Update the FIELDS / LINE ITEMS panels; non-enhanced results fall back to the normal grid. */
 export function updateContentFields(result) {
     const v2Host = document.getElementById('kieV2Panels');
@@ -358,6 +448,9 @@ export function updateContentFields(result) {
     const itemsHost = document.getElementById('contentLineItems');
     const normalList = document.getElementById('contentFieldsList');
     if (!v2Host || !fieldsHost || !itemsHost) return;
+
+    setRightPanelMode(result);
+    updateOtherTables(result);
 
     if (!isEnhancedFieldsResult(result)) {
         v2Host.classList.add('hidden');
@@ -382,12 +475,6 @@ export function updateContentFields(result) {
 
     if (normalList) normalList.classList.add('hidden');
     v2Host.classList.remove('hidden');
-
-    const fieldsBtn = document.getElementById('tabBtnFields');
-    const fieldsView = document.getElementById('contentFieldsView');
-    if (fieldsBtn) fieldsBtn.classList.remove('hidden');
-    if (fieldsView) fieldsView.classList.remove('hidden');
-    if (fieldsBtn && !fieldsBtn.classList.contains('active')) fieldsBtn.click();
 
     bindFieldCardClicks(fieldsHost);
 }

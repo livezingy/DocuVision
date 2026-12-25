@@ -71,7 +71,13 @@ export function renderQualityPanelPro(result) {
     }
 
     const summaryParts = [];
-    if (hasKieConfidence && isEnhancedFieldsResult(result)) {
+    const summaryHost = document.getElementById('kieSummaryHost');
+    const enhancedSummary = hasKieConfidence && isEnhancedFieldsResult(result);
+    if (enhancedSummary && summaryHost) {
+        // P-KIE-P3: SUMMARY is the first segment of the enhanced five-segment
+        // direct-output stack; the stat pills leave the result-header panel.
+        summaryHost.innerHTML = renderKieStatPills(result);
+    } else if (enhancedSummary) {
         summaryParts.push(renderKieStatPills(result));
     } else if (hasKieConfidence) {
         // P10 (pack-p2b-v1): this value is the fill-rate heuristic
@@ -83,6 +89,7 @@ export function renderQualityPanelPro(result) {
         summaryParts.push(`Field fill rate: ${kieScore}`);
         summaryParts.push(`KIE fields: ${quality.kie_fields_count ?? '—'}`);
     }
+    if (summaryHost && !enhancedSummary) summaryHost.innerHTML = '';
     const tableCount = (result.view?.tables || []).length;
     if (tableCount > 0) {
         summaryParts.push(`Tables: ${tableCount}`);

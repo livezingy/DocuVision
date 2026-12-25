@@ -101,6 +101,22 @@ def test_b1_schema_json_output_format_structure() -> None:
     assert parsed["total"] == "总金额"
 
 
+def test_b1_prompt_rule7_six_column_lock() -> None:
+    prompt = _load_config()["prompt_template"]
+    assert "先数票面 items 的数据行数" in prompt
+    assert "不要增删列" in prompt
+    assert "不得结束 JSON" in prompt
+    # tail reinforcement (P-059 §2.2b) must echo rule 7
+    assert "再次强调：items 每行必须含全部六列键" in prompt
+
+
+def test_b1_output_format_items_six_column_demo() -> None:
+    parsed = json.loads(_schema_json(_load_config()))
+    row = parsed["output_format"]["items"][0]
+    for col in ("description", "quantity", "unit", "unit_price", "tax", "amount"):
+        assert col in row
+
+
 def test_b1_get_prompt_smoke() -> None:
     from app.services.kie.KieManager import KieManager
 

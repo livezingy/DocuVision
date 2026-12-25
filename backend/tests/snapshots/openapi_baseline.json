@@ -3572,6 +3572,44 @@
         "summary": "Get Page Image"
       }
     },
+    "/api/v1/tasks/{task_id}/proofpack": {
+      "get": {
+        "description": "Build and stream the proof pack zip (annotated.pdf + report + manifest).\n\nP-KIE-P4 W2: thin endpoint over ``app.services.proof_pack.build_proof_pack``\n(never silently empty; contract errors -> 422, renderer failures -> 500).",
+        "operationId": "get_task_proof_pack_api_v1_tasks__task_id__proofpack_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Task Proof Pack"
+      }
+    },
     "/api/v1/tasks/{task_id}/result": {
       "get": {
         "operationId": "get_task_result_api_v1_tasks__task_id__result_get",
@@ -3607,6 +3645,61 @@
           }
         },
         "summary": "Get Task Result"
+      }
+    },
+    "/api/v1/tasks/{task_id}/sheets-push": {
+      "post": {
+        "description": "Push one task's mapping-result rows to Google Sheets (idempotent upsert).\n\nP-KIE-P4 W3: thin endpoint over ``export_task_to_sheets`` (single-task\nform; the batch.completed closure path is untouched). Missing credentials\nor target spreadsheet -> 409 with a clear not-configured message.",
+        "operationId": "push_task_to_sheets_api_v1_tasks__task_id__sheets_push_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Push Task To Sheets"
       }
     },
     "/api/v1/trial/gt-diff/{task_id}": {

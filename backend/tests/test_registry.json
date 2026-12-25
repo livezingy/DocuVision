@@ -198,6 +198,10 @@
  "test_page_text_trust.py": {
   "kind": "full"
  },
+ "test_p4_export_endpoints.py": {
+  "kind": "full",
+  "note": "P-KIE-P4 W2/W3 task export endpoints (proofpack zip + sheets-push; stubbed services, no network)"
+ },
  "test_phase1_analyze_form.py": {
   "kind": "full"
  },

@@ -12,11 +12,13 @@ log strings) are cleaned.
 
 from __future__ import annotations
 
+import asyncio
 import os
+import re
 from io import BytesIO
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Body, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, Response
 from loguru import logger
 
@@ -419,3 +421,134 @@ async def export_result(task_id: str, format: str, include: str = ""):
     except Exception as e:
         logger.error(f"Export failed: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+def _proof_doc_type(result: Dict[str, Any], task: Dict[str, Any]) -> str:
+    """Filename-safe document type for the proof pack download name."""
+    doc_type = ""
+    view = result.get("view") if isinstance(result, dict) else None
+    if isinstance(view, dict):
+        fields_v2 = view.get("fields_v2")
+        if isinstance(fields_v2, dict):
+            doc_type = str(fields_v2.get("doc_type") or "")
+    if not doc_type:
+        kie_meta = result.get("kie_meta") if isinstance(result, dict) else None
+        if isinstance(kie_meta, dict):
+            doc_type = str(kie_meta.get("resolved_document_type") or "")
+    if not doc_type:
+        options = task.get("options") if isinstance(task, dict) else None
+        if isinstance(options, dict):
+            doc_type = str(options.get("document_type") or "")
+    doc_type = re.sub(r"[^a-z0-9_-]+", "-", doc_type.strip().lower()).strip("-")
+    return doc_type or "document"
+
+
+@router.get("/api/v1/tasks/{task_id}/proofpack")
+async def get_task_proof_pack(task_id: str):
+    """Build and stream the proof pack zip (annotated.pdf + report + manifest).
+
+    P-KIE-P4 W2: thin endpoint over ``app.services.proof_pack.build_proof_pack``
+    (never silently empty; contract errors -> 422, renderer failures -> 500).
+    """
+    task = tasks.get(task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    if task.get("status") not in ("succeeded", "completed"):
+        raise HTTPException(status_code=400, detail="Task not completed")
+    result = task.get("result")
+    if not isinstance(result, dict):
+        raise HTTPException(status_code=409, detail="Task has no result to package")
+    file_path = str(task.get("file_path") or "")
+    if not file_path or not os.path.isfile(file_path):
+        raise HTTPException(status_code=404, detail="Original file not found")
+
+    from app.services.proof_pack import ProofPackError, ProofRenderError, build_proof_pack
+
+    result_path = await export_service.to_json(result, task_id)
+    out_dir = os.path.join(settings.OUTPUT_DIR, task_id, "proof_pack")
+    try:
+        outcome = build_proof_pack(
+            result_path=result_path,
+            pdf_path=file_path,
+            out_dir=out_dir,
+            app_version=settings.APP_VERSION,
+            title=str(task.get("file_name") or ""),
+        )
+    except ProofRenderError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except ProofPackError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    filename = f"{_proof_doc_type(result, task)}_{task_id}_proofpack.zip"
+    return FileResponse(
+        outcome["zip_path"],
+        filename=filename,
+        media_type="application/zip",
+    )
+
+
+@router.post("/api/v1/tasks/{task_id}/sheets-push")
+async def push_task_to_sheets(
+    task_id: str, payload: Optional[Dict[str, Any]] = Body(default=None)
+):
+    """Push one task's mapping-result rows to Google Sheets (idempotent upsert).
+
+    P-KIE-P4 W3: thin endpoint over ``export_task_to_sheets`` (single-task
+    form; the batch.completed closure path is untouched). Missing credentials
+    or target spreadsheet -> 409 with a clear not-configured message.
+    """
+    task = tasks.get(task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    if task.get("status") not in ("succeeded", "completed"):
+        raise HTTPException(status_code=400, detail="Task not completed")
+    result = task.get("result")
+    if not isinstance(result, dict):
+        raise HTTPException(status_code=409, detail="Task has no result to push")
+
+    credentials_file = str(settings.GOOGLE_SERVICE_ACCOUNT_FILE or "").strip()
+    if not credentials_file:
+        raise HTTPException(
+            status_code=409,
+            detail="Sheets export not configured: missing GOOGLE_SERVICE_ACCOUNT_FILE credentials",
+        )
+    body = payload if isinstance(payload, dict) else {}
+    spreadsheet_id = str(
+        body.get("spreadsheet_id")
+        or getattr(settings, "GOOGLE_SHEETS_SPREADSHEET_ID", "")
+        or ""
+    ).strip()
+    if not spreadsheet_id:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Sheets export not configured: no target spreadsheet "
+                "(set GOOGLE_SHEETS_SPREADSHEET_ID or pass spreadsheet_id)"
+            ),
+        )
+
+    from app.services.sheets_export_service import DEFAULT_WORKSHEET, export_task_to_sheets
+
+    worksheet_name = str(body.get("worksheet") or "").strip() or DEFAULT_WORKSHEET
+    try:
+        summary = await asyncio.to_thread(
+            export_task_to_sheets,
+            task_id,
+            file_name=str(task.get("file_name") or ""),
+            task_result=result,
+            credentials_file=credentials_file,
+            spreadsheet_id=spreadsheet_id,
+            worksheet_name=worksheet_name,
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    return {
+        "task_id": task_id,
+        "spreadsheet_id": spreadsheet_id,
+        "spreadsheet_url": f"https://docs.google.com/spreadsheets/d/{spreadsheet_id}",
+        "worksheet": summary.get("worksheet", worksheet_name),
+        "appended": summary.get("appended", 0),
+        "replaced_tasks": summary.get("replaced_tasks", 0),
+        "skipped": summary.get("skipped"),
+    }

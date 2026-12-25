@@ -163,3 +163,101 @@ def test_cli_subprocess_exit_codes(tmp_path) -> None:
     )
     assert done.returncode == 2
     assert "[FAIL]" in done.stdout
+
+
+# --- P-KIE-P4 W2: image input branch (degraded annotated.pdf + manifest) ---
+
+
+def _image(tmp_path: Path, name: str = "sample.png") -> str:
+    from PIL import Image
+
+    path = tmp_path / name
+    Image.new("RGB", (240, 140), (255, 255, 255)).save(str(path))
+    return str(path)
+
+
+def _enhanced_image_result() -> dict:
+    return {
+        "tables": [{"page": 1, "data": [["ITEM", "AMOUNT"], ["Consulting Services", "60.00"]]}],
+        "view": {
+            "fields_v2": {
+                "schema_version": 2,
+                "doc_type": "invoice",
+                "fields": {
+                    "invoice_number": {"value": "INV-100", "confidence": None, "presence": "present"},
+                    "seller_tax_id": {"value": "", "confidence": None, "presence": "not_present"},
+                    "items": {"value": [{"description": {"value": "Consulting Services"}}], "presence": "present"},
+                },
+            }
+        },
+        "kie_validation_conservation": [
+            {
+                "equation": "total == subtotal + tax_total",
+                "lhs": 110,
+                "rhs": 120,
+                "passed": False,
+                "note": "tax mismatch",
+            },
+        ],
+        "kie_meta": {"resolved_document_type": "invoice", "items_count": 1, "stage": "completed"},
+        "quality": {"kie_stage": "completed"},
+    }
+
+
+def test_image_proof_pack_degraded_branch(tmp_path) -> None:
+    image = _image(tmp_path)
+    result_path = _write_result(tmp_path, _enhanced_image_result())
+    out_dir = str(tmp_path / "proof")
+    before = hashlib.sha256(Path(image).read_bytes()).hexdigest()
+
+    outcome = build_proof_pack(result_path, image, out_dir, app_version="p4-test")
+
+    assert outcome["input_kind"] == "image"
+    assert outcome["summary"]["degraded_image"] is True
+    with zipfile.ZipFile(outcome["zip_path"]) as zf:
+        names = zf.namelist()
+        assert names == ["annotated.pdf", "report.html", "report.json", "original.png", "manifest.json"]
+        assert zf.read("original.png") == Path(image).read_bytes()
+        manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
+    assert manifest["input_kind"] == "image"
+    assert manifest["doc_type"] == "invoice"
+    assert manifest["entries"] == [
+        "annotated.pdf", "report.html", "report.json", "original.png", "manifest.json",
+    ]
+
+    annotated = fitz.open(outcome["annotated_pdf"])
+    assert annotated.page_count == 1
+    annotated.close()
+
+    data = outcome["report_data"]
+    assert data["kie_meta"]["doc_type"] == "invoice"
+    assert [f["name"] for f in data["kie_fields"]] == ["invoice_number", "seller_tax_id"]
+    assert data["validation_conservation"][0]["equation"] == "total == subtotal + tax_total"
+    assert data["validation_conservation"][0]["passed"] is False
+    html = Path(outcome["report_html"]).read_text(encoding="utf-8")
+    assert "KIE fields" in html and "Validation conservation" in html
+    assert "Image input" in html
+    assert hashlib.sha256(Path(image).read_bytes()).hexdigest() == before
+
+
+def test_image_proof_pack_refuses_empty_evidence(tmp_path) -> None:
+    image = _image(tmp_path)
+    with pytest.raises(ProofPackError) as exc:
+        build_proof_pack(
+            _write_result(tmp_path, {"quality": {"kie_stage": "completed"}}),
+            image,
+            str(tmp_path / "proof"),
+        )
+    assert exc.value.exit_code == 2
+
+
+def test_image_proof_pack_corrupt_image_is_render_error(tmp_path) -> None:
+    bad = tmp_path / "bad.png"
+    bad.write_bytes(b"not an image")
+    with pytest.raises(ProofRenderError) as exc:
+        build_proof_pack(
+            _write_result(tmp_path, _enhanced_image_result()),
+            str(bad),
+            str(tmp_path / "proof"),
+        )
+    assert exc.value.exit_code == 3

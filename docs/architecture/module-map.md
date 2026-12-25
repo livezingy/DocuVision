@@ -1,7 +1,8 @@
 # DocuVision Module Map（当前态模块地图）
 
 > Status: living — 结构变化时同步（owning 行见 `docs/agent-ops/core/doc-sync.md`）
-> 最近对照：v1.14.0 / feat/kie-presentation-p1 @ main 494ee96（2026-12-21，P-KIE-P1 pack v2 B6：kie 域新增 `field_bbox.py` = bbox 对齐回填叶，service_domain_map 同 commit 登记；不切版，版本行沿 v1.14.0）；
+> 最近对照：v1.14.0 / feat/pkie-p4-wiring @ main 31893fd（2026-12-25，P-KIE-P4 W1-W3：tasks_content 端点 7→9（/proofpack、/sheets-push）+ D9 新增 `export-actions.js`（三级按钮接线），路由守恒 56→58、冻结基线重生成；不切版，版本行沿 v1.14.0）；
+> 前次对照：v1.14.0 / feat/kie-presentation-p1 @ main 494ee96（2026-12-21，P-KIE-P1 pack v2 B6：kie 域新增 `field_bbox.py` = bbox 对齐回填叶，service_domain_map 同 commit 登记；不切版，版本行沿 v1.14.0）；
 > 前次对照：v1.14.0 / main 3a017ba（2026-12-18，P-054 会计导出摄取批 1–3 合入 #134：accounting 域 5 文件 + `POST /api/v1/accounting/ingest`；本 PR base = 3a017ba，合入 merge 0f19b48）；
 > 共享叶 6 叶封册；P-039 main/runtime paddle import 惰性化（本机 TestClient 面解锁）；P-040 formula 链路修复重做
 > （页感知 PDF ROI / formula_number 并轨 / envelope 原位替换 + $$..$$ 进正文）；P-041 webhook e2e 云验 PASS。
@@ -21,7 +22,7 @@
 > §2/§3 路由/前端域结构不变，55 守恒）
 > 事实源：`scripts/frontend_domain_map.json`（前端域/白名单/init 序列）· `backend/app/routers/`（后端域）·
 > `scripts/service_domain_map.json`（services 16 域，§2b）· `scripts/service_dependency_allowlist.json`（冻结跨域边，只减不增）·
-> `backend/tests/test_route_inventory.py`（路由守恒 56）· 各 lint 脚本（门禁规则号）
+> `backend/tests/test_route_inventory.py`（路由守恒 58）· 各 lint 脚本（门禁规则号）
 > 规则真源：`docs/agent-ops/core/frontend.md`（前端 F1-F7 语义 / 落点义务）与 `DEVELOPMENT.md` 第 1-7 条——
 > 本图 §5 只登记「门禁与其实现」，不复述规则文本。
 > 本图回答「模块怎么摆、依赖往哪走、跨模块怎么对接、哪些门禁在守」。语义/契约向设计见
@@ -62,7 +63,7 @@ core/ · models/ · packages/（L4 叶子；packages 独立可安装）
   `service_dependency_allowlist.json`（S1b，只减不增，新增条目 = 红线先问）；新增例外 = 数据编辑
   （前端 criterion L1+L2+L3 + evidence），不开代码口子。
 
-## §2 后端段：routers/ 14 域（逐行守恒：每行端点数 == 该文件 AST 实测；合计 56 == 冻结清单）
+## §2 后端段：routers/ 14 域（逐行守恒：每行端点数 == 该文件 AST 实测；合计 58 == 冻结清单）
 
 <!-- audit:backend-domains -->
 | 域 | 文件 | 端点数 | 职责 | owning doc |
@@ -71,7 +72,7 @@ core/ · models/ · packages/（L4 叶子；packages 独立可安装）
 | documents | backend/app/routers/documents.py | 2 | 上传分析入口 + 文档画像（/analyze、/document/profile） | docuvision-system-design.md |
 | jobs | backend/app/routers/jobs.py | 4 | Phase 1 作业查询与调试产物（status/result/debug/debug 文件下载） | — |
 | tasks | backend/app/routers/tasks.py | 6 | 任务生命周期（状态/取消/删除/页图/HITL 提交） | docuvision-system-design.md |
-| tasks_content | backend/app/routers/tasks_content.py | 7 | 任务结果内容（result/blocks/分页内容） | docuvision-system-design.md |
+| tasks_content | backend/app/routers/tasks_content.py | 9 | 任务结果内容（result/blocks/分页内容 + proofpack 下载/sheets-push） | docuvision-system-design.md |
 | trial | backend/app/routers/trial.py | 2 | GLM trial 真值比对与 HTML 报告（POST gt-diff/{task_id} + GET report） | — |
 | batch | backend/app/routers/batch.py | 9 | 批量任务管理（start/pause/resume/cancel/retry/results） | batch-ui-roadmap.md |
 | batch_export | backend/app/routers/batch_export.py | 5 | 批量导出打包 | batch-ui-roadmap.md |
@@ -131,7 +132,7 @@ L2/L3 人审证据见 `service_domain_map.json` 的 `shared_leaf_modules`；任�
 | D6 options-dialog | frontend/modules/options-dialog.js | 普通域 | init 装配；引擎/模式选择经表单提交 |
 | D7 kie-mapping | frontend/modules/kie-mapping.js | 普通域 | init 装配；文档画像调 /document/profile |
 | D8 pipeline | frontend/modules/pipeline/{run,result,task-socket}.js（3 文件） | 目录域 | init 装配；提交 /analyze、轮询/取结果；known_edge_pairs → D5/D7/D9 经注入 |
-| D9 result-panels | frontend/modules/result-panels/{demo-transaction,enhance,figures,json,quality,tables,text}.js（7 文件） | 目录域 | init 装配（黄金样例 json.js）；渲染注入数据 |
+| D9 result-panels | frontend/modules/result-panels/{demo-transaction,enhance,export-actions,fields,figures,json,quality,tables,text,validation}.js（10 文件） | 目录域 | init 装配（黄金样例 json.js）；渲染注入数据 |
 | D10 overlay | frontend/modules/overlay-render.js | 普通域 | init 装配；overlay 图层渲染（直接 fetch 图片 src） |
 | D12 export-csv | frontend/modules/export-csv.js | 普通域 | init 装配；导出经注入 URL 下载 |
 | D13 notifications | frontend/modules/notifications.js | 叶服务（F5 白名单） | 任何域可直 import |
@@ -153,7 +154,7 @@ L2/L3 人审证据见 `service_domain_map.json` 的 `shared_leaf_modules`；任�
 | analyzer | D5 preview-paging（/upload 预览上传）、D8 pipeline（/analyze 提交） | /upload、/analyze |
 | documents | D7 kie-mapping、D8 pipeline | /document/profile、/analyze |
 | tasks | D3 upload-queue、D5 preview-paging、D8 pipeline、D15 hitl-review | /tasks/{id}、/cancel、/page-image/{n} |
-| tasks_content | D8 pipeline | /result、/blocks |
+| tasks_content | D8 pipeline、D9 result-panels | /result、/blocks、/proofpack、/sheets-push |
 | batch | D14 batch | /batch 生命周期全套 |
 | batch_export | D14 batch（动态路径）、D12 export-csv（注入 URL） | /batch/{id}/export… |
 | hitl | D15 hitl-review | /hitl/reviews… |
@@ -180,7 +181,7 @@ L2/L3 人审证据见 `service_domain_map.json` 的 `shared_leaf_modules`；任�
 | S1a | 层方向（02 表 1 ✗ 格 + A-2）：services 禁→orchestration/routers/runtime；orchestration 禁→routers/runtime；routers 禁互引；core(除 runtime)/models 禁→上三层；packages 禁→app.*（app.main 归 R3，A-5） | scripts/lint_services.py（`check_services`） | 第 7 条 | active |
 | S1b | services 域归属 fail-closed（新文件必须落域，未映射/幽灵 = ERROR）+ 跨域 import 须在 allowlist 登记（冻结棘轮只减不增，新增条目 = 红线先问）**或目标为已登记共享叶**（`shared_leaf_modules`，L1 零出向机检 + L2/L3 人审证据，任何域可 import） | scripts/lint_services.py（`check_services`） | 第 7 条 | active |
 | S1c | 域间依赖图无环：非豁免边成环 = ERROR；环上边全在册 = 90 天时钟到期后 WARN（A-9/A6 范式） | scripts/lint_services.py（`check_services`） | 第 7 条 | active |
-| INV-1 | (method,path) 集合 == 冻结清单 56 | backend/tests/test_route_inventory.py（`test_route_inventory_matches_frozen_set`） | 第 2 条 | active |
+| INV-1 | (method,path) 集合 == 冻结清单 58 | backend/tests/test_route_inventory.py（`test_route_inventory_matches_frozen_set`） | 第 2 条 | active |
 | INV-2 | 路由四要素 AST 冻结（name/signature/docstring/decorator kwargs） | backend/tests/test_route_contract_freeze.py（`test_route_contract_matches_frozen_baseline`） | 第 2 条 | active |
 | S-a/b/c | 行数预算 500 + 棘轮只减不增；main.py 禁 @app. 路由（脚本内编号 R-a/R-b/R-c） | scripts/lint_file_size.py（`DEFAULT_BUDGET`） | 第 1 条 | active |
 | F1 | 前端行数预算+单文件棘轮 | scripts/lint_frontend.py（`check_f1`） | 第 4 条 | active |
@@ -213,7 +214,7 @@ OpenAPI 全量快照：云端 pytest（上云前本机自查用 INV-2 契约冻�
 | 断言 | 内容 | 级别 |
 | A0 解析守卫 | 4 个锚各**恰好出现一次**（缺失/重复 = ERROR）；锚块数据行非空；数据行列数 == 表头列数；列按表头名定位（缺列 = ERROR）；§5 状态列 ∈ {active, retired, 时点工具}；「机检实现」单元格符合语法 `<path>` 或 `<path>（\`symbol\`）`：全大写 symbol → 该文件须有 `<symbol> =` 赋值；**其余一律按 `def <symbol>` 查找，查不到 = ERROR（fail-closed；未知 symbol 形态同样落到此错）**；无 symbol → 只断言 path 存在；状态列必须是裸枚举值，备注一律写进断言列 | ERROR |
 | A1 路径存在 | 全文抽 `backend/ frontend/ scripts/ docs/ packages/` 前缀路径（含行号剥离、glob 字符拒绝）+ §2/§3 单元格 `{a,b}.js` 花括号展开，逐个须存在于 worktree；无豁免前缀（出现运行时产物路径 = ERROR，届时带证据再加豁免） | ERROR |
-| A2 计数守恒 | §2 行数 == routers/*.py（除 __init__）数；**逐行**：端点数列 == 该文件 AST 实测（复用 `test_route_inventory._route_from_decorator`，import 失败 = ERROR）；**三条腿**：§2 端点数合计 == AST 合计 == `EXPECTED_COUNT`（56）；§3 第一列**集合** == `domains.keys()`；§3 `（N 文件）`单元格 == 展开后实际存在的文件数 | ERROR |
+| A2 计数守恒 | §2 行数 == routers/*.py（除 __init__）数；**逐行**：端点数列 == 该文件 AST 实测（复用 `test_route_inventory._route_from_decorator`，import 失败 = ERROR）；**三条腿**：§2 端点数合计 == AST 合计 == `EXPECTED_COUNT`（58）；§3 第一列**集合** == `domains.keys()`；§3 `（N 文件）`单元格 == 展开后实际存在的文件数 | ERROR |
 | A2b services 域对账 | §2b（锚 `backend-service-domains`）三向守恒：文件列花括号展开 ↔ `service_domain_map.json` 键（shared 壳走散文行登记）↔ 磁盘 `services/**/*.py`；未映射新文件 / 幽灵条目 / 行集不符 / 域集漂移 = ERROR（fail-closed，B-2）；边列域对键 ↔ allowlist `domain_pair` **双向**对账（I-3）；共享叶散文行计数与名单 ↔ `shared_leaf_modules` 对账；S1a/S1b/S1c 判据、冻结边棘轮与 90 天时钟由 `lint_services.py` 承载（§5 S 行，经 audit 接线） | ERROR / WARN |
 | A3 基建对账 | §3 基建 5 个登记数字与名单（utils · shared · `leaf_services`（名单与 json 键 basename 一致）· `shared_state_modules`（同前）· `boot_sequence`（数量））；**登记文本以 §3 为单一源，本格不留数字副本** | ERROR |
 | A4 登记完备 | 本文件出现在 docs/README.md Architecture 节；doc-sync owning 表（`docs/agent-ops/doc-sync-ownership.md`）含 module-map.md 行；该附表本身被 docs/README.md 索引 | ERROR |

@@ -2,7 +2,7 @@
  * Mock Pro API routes for UI E2E (no GPU / no live analyze required).
  */
 
-const { TINY_PDF_BYTES } = require('./e2e-fixtures');
+const { TINY_PDF_BYTES, TINY_PNG_BYTES, buildStoredZip } = require('./e2e-fixtures');
 
 const API_PREFIX = '**/api/v1';
 
@@ -137,9 +137,50 @@ function mockEnhancedInvoice() {
   };
 }
 
+function mockEnhancedReceiptPerturbed() {
+  const base = mockEnhancedInvoice();
+  const field = (value, presence = 'present') => ({
+    value,
+    confidence: null,
+    presence,
+    bbox: null,
+  });
+  return {
+    ...base,
+    document_info: { pages: 1, file_name: 'sample-receipt.png' },
+    kie_validation_conservation: [
+      { equation: 'subtotal == sum(items.amount)', lhs: 90.0, rhs: 90.0, passed: true },
+      { equation: 'total == subtotal + tax', lhs: 999.0, rhs: 99.0, passed: false },
+    ],
+    view: {
+      fields: {},
+      fields_v2: {
+        schema_version: 2,
+        doc_type: 'receipt',
+        fields: {
+          merchant_name: field('Corner Cafe', 'present'),
+          receipt_number: field('R-2042', 'present'),
+          subtotal: field('90.00', 'present'),
+          tax: field('9.00', 'present'),
+          total: field('999.00', 'present'),
+          items: {
+            value: base.view.fields_v2.fields.items.value,
+            confidence: null,
+            presence: 'present',
+            bbox: null,
+          },
+        },
+      },
+    },
+  };
+}
+
 function mockResult(pageCount, options = {}) {
   if (options.qualityPreset === 'enhanced_invoice') {
     return mockEnhancedInvoice();
+  }
+  if (options.qualityPreset === 'enhanced_receipt_perturbed') {
+    return mockEnhancedReceiptPerturbed();
   }
   const base = {
     document_info: { pages: pageCount, file_name: 'sample.pdf' },
@@ -302,6 +343,52 @@ async function installProApiMocks(page, options = {}) {
 
   await page.route(/\/api\/v1\/tasks\//, async (route) => {
     const url = route.request().url();
+    if (url.includes('/proofpack')) {
+      const taskId = url.split('/tasks/')[1]?.split('/')[0] || 'task-1';
+      const zip = buildStoredZip([
+        { name: 'original.png', data: TINY_PNG_BYTES },
+        { name: 'annotated.pdf', data: Buffer.from('%PDF-1.4 degraded image proof pack') },
+        { name: 'report.html', data: '<html><body><h1>Proof report</h1></body></html>' },
+        {
+          name: 'report.json',
+          data: JSON.stringify({ kie_meta: { doc_type: 'invoice' }, kie_fields: [], validation_conservation: [] }, null, 2),
+        },
+        {
+          name: 'manifest.json',
+          data: JSON.stringify({
+            generator: 'docuvision',
+            task_id: taskId,
+            input_kind: 'image',
+            degraded: { image: true },
+            entries: ['original.png', 'annotated.pdf', 'report.html', 'report.json', 'manifest.json'],
+          }, null, 2),
+        },
+      ]);
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/zip',
+        headers: {
+          'Content-Disposition': `attachment; filename="invoice_${taskId}_proofpack.zip"`,
+          'Access-Control-Expose-Headers': 'Content-Disposition',
+          'Access-Control-Allow-Origin': '*',
+        },
+        body: zip,
+      });
+      return;
+    }
+    if (url.includes('/sheets-push')) {
+      const taskId = url.split('/tasks/')[1]?.split('/')[0] || 'task-1';
+      await route.fulfill(jsonResponse({
+        task_id: taskId,
+        spreadsheet_id: 'mock-sheet-id',
+        worksheet: 'DocuVision',
+        appended: 2,
+        replaced_tasks: 0,
+        skipped: null,
+        spreadsheet_url: 'https://docs.google.com/spreadsheets/d/mock-sheet-id',
+      }));
+      return;
+    }
     if (url.includes('/result')) {
       await route.fulfill(jsonResponse(mockResult(pageCount, options)));
       return;

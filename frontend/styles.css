@@ -3209,6 +3209,70 @@ body.show-analysis .analyzed-region {
     color: var(--text-secondary);
 }
 
+/* P-KIE-P4 W1: flagged validation row locate flash (Review List modal item click) */
+@keyframes validationRowFlash {
+    0%, 100% {
+        background-color: transparent;
+    }
+    25%, 75% {
+        background-color: rgba(245, 158, 11, 0.22);
+        box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.65);
+    }
+}
+
+.kie-validation-row--flash {
+    animation: validationRowFlash 0.6s ease-in-out 3;
+    border-radius: var(--radius-sm);
+}
+
+/* P-KIE-P4 W1: Review List modal (read-only flagged conservation rows) */
+.review-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.review-list-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    text-align: left;
+    padding: 10px 12px;
+    border: 1px solid var(--border-default);
+    border-left: 3px solid var(--error-400);
+    border-radius: var(--radius-sm);
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    cursor: pointer;
+    font: inherit;
+}
+
+.review-list-item:hover {
+    background: var(--bg-hover);
+}
+
+.review-list-equation {
+    font-family: var(--font-mono);
+    font-size: 0.84rem;
+    color: var(--text-primary);
+    word-break: break-word;
+}
+
+.review-list-detail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--text-tertiary);
+}
+
+.review-list-note {
+    color: var(--warning, #D98C00);
+    font-weight: 600;
+}
+
 .kie-result-footer {
     display: flex;
     flex-wrap: wrap;

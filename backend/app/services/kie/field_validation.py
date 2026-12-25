@@ -161,6 +161,26 @@ def _conservation_items_rows(fields: Any) -> List[Any]:
     return items if isinstance(items, list) else []
 
 
+def _declared_items_count(fields: Any) -> int:
+    """Declared line-item count for the pinned row-completeness equation.
+
+    Unwraps v2 object-form items/line_items before delegating to
+    `sum_items_count`, so a fields_v2 wrapper yields the declared length
+    instead of 0. `sum_items_count` itself stays untouched (A6 contract).
+    """
+    source = fields
+    if isinstance(fields, dict) and isinstance(fields.get("fields"), dict):
+        source = fields["fields"]
+    if not isinstance(source, dict):
+        return 0
+    unwrapped = {
+        key: _unpack_amount(source[key])
+        for key in ("items", "line_items")
+        if key in source
+    }
+    return sum_items_count(unwrapped)
+
+
 def _conservation_operand(fields: Any, name: str) -> Any:
     source = fields
     if isinstance(fields, dict) and isinstance(fields.get("fields"), dict):
@@ -313,9 +333,6 @@ def validate_conservation(
     if dt not in _CONSERVATION_DOC_TYPES or not isinstance(fields, dict):
         return results
 
-    source = fields
-    if isinstance(fields.get("fields"), dict):
-        source = fields["fields"]
     rows = _conservation_items_rows(fields)
 
     if dt == "invoice":
@@ -404,9 +421,8 @@ def validate_conservation(
         )
 
     # row completeness: len(items) == sum_items_count (pinned equation)
-    source_items = source.get("items") if isinstance(source, dict) else None
     row_count = len(rows)
-    declared = sum_items_count(source)
+    declared = _declared_items_count(fields)
     results.append(
         _equation_entry(
             "len(items) == sum_items_count",

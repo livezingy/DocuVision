@@ -181,6 +181,8 @@ export function clearResultsDisplay(keepDocumentPreview = false) {
     }
 
     // Reset Content > Fields sub-tab (hide button + view, clear renderings)
+    // P3 transient: restore the sub-tab bar hidden by setRightPanelMode on enhanced results.
+    document.querySelector('.content-sub-tabs')?.classList.remove('hidden');
     const fieldsBtn = document.getElementById('tabBtnFields');
     const fieldsView = document.getElementById('contentFieldsView');
     const fieldsList = document.getElementById('contentFieldsList');

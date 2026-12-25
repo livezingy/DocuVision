@@ -2586,15 +2586,26 @@ body.show-analysis .analyzed-region {
     filter: drop-shadow(0 0 4px rgba(99,102,241,0.8));
 }
 
-/* P12 (pack-p2b-v1): transient flash on the field box targeted by the
-   field-card locate button. */
+/* P12 (pack-p2b-v1) / P3-P4: high-contrast transient flash on the field box
+   targeted by the field-card locate button. The original faint indigo halo was
+   hard to see over a document image, so the peak frame switches to a thick
+   saturated red stroke, tinted fill and a white-rimmed red/amber outer glow. */
 @keyframes svgFieldFlash {
-    0%, 100% { filter: none; }
-    25%, 75% { filter: drop-shadow(0 0 8px rgba(99,102,241,1)); }
+    0%, 100% {
+        filter: drop-shadow(0 0 2px rgba(99, 102, 241, 0.6));
+    }
+    25%, 75% {
+        stroke: #dc2626;
+        stroke-width: 5;
+        fill: rgba(220, 38, 38, 0.32);
+        filter: drop-shadow(0 0 2px #ffffff)
+                drop-shadow(0 0 10px rgba(239, 68, 68, 1))
+                drop-shadow(0 0 18px rgba(250, 204, 21, 0.9));
+    }
 }
 
 .svg-field-flash {
-    animation: svgFieldFlash 0.9s ease-in-out 2;
+    animation: svgFieldFlash 0.6s ease-in-out 3;
 }
 
 .annotation-overlay {
@@ -3097,6 +3108,59 @@ body.show-analysis .analyzed-region {
     font-size: 0.82rem;
     color: var(--text-tertiary);
     text-align: center;
+}
+
+/* Package A: additive collapsible section for non-line-item detected tables. */
+.kie-other-tables-details summary {
+    cursor: pointer;
+    padding: 6px 8px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    border-radius: var(--radius-sm);
+    background: var(--bg-tertiary);
+}
+
+.kie-other-table-item {
+    margin-top: 8px;
+    overflow-x: auto;
+}
+
+.kie-other-table-caption {
+    padding: 4px 8px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--text-tertiary);
+}
+
+.kie-other-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+}
+
+.kie-other-table th,
+.kie-other-table td {
+    padding: 6px 8px;
+    text-align: left;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border-subtle);
+    font-family: var(--font-mono);
+    word-break: break-word;
+}
+
+.kie-other-table th {
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+}
+
+.kie-other-table-empty {
+    padding: 8px;
+    font-size: 0.78rem;
+    color: var(--text-tertiary);
 }
 
 .kie-validation-list {

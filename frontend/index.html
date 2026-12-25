@@ -329,6 +329,12 @@
                                 <h4 class="kie-panel-title">VALIDATION</h4>
                                 <div class="kie-validation-list" id="contentValidation"></div>
                             </section>
+                            <!-- Package A: additive collapsible section for detected tables
+                                 not consumed by fields_v2.fields.items (hidden when N=0). -->
+                            <section class="kie-panel hidden" id="kieOtherTablesPanel">
+                                <h4 class="kie-panel-title">OTHER DETECTED TABLES</h4>
+                                <div class="kie-other-tables" id="kieOtherTables"></div>
+                            </section>
                             <div class="kie-result-footer" id="kieResultFooter">
                                 <button type="button" class="kie-footer-btn" id="btnExportProofPack" disabled
                                     title="Export Proof Pack (annotated.pdf + report + review list) — available in a follow-up pack">Export Proof Pack</button>

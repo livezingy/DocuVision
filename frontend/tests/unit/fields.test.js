@@ -27,6 +27,9 @@ import {
     initResultPanelsFields,
     setRightPanelMode,
     updateContentFields,
+    otherDetectedTables,
+    renderOtherTables,
+    updateOtherTables,
 } from '../../modules/result-panels/fields.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -69,6 +72,9 @@ function setupFieldsDom() {
         <div class="kie-v2-panels hidden" id="kieV2Panels">
           <div class="kie-fields-v2" id="contentFieldsV2"></div>
           <div class="kie-line-items" id="contentLineItems"></div>
+          <section class="kie-panel hidden" id="kieOtherTablesPanel">
+            <div class="kie-other-tables" id="kieOtherTables"></div>
+          </section>
         </div>
       </div>`;
 }
@@ -441,5 +447,60 @@ describe('P3 single judgment source (structural invariant)', () => {
         const src = readModule('result-panels/fields.js');
         expect(src).toContain('export function isEnhancedFieldsResult');
         expect(src).toContain('export function setRightPanelMode');
+    });
+});
+
+describe('Package A: other detected tables (additive section)', () => {
+    function withTables() {
+        const result = makeInvoiceResult();
+        result.tables = [
+            {
+                id: 'p1_e7',
+                data: [
+                    ['DATE', 'ITEM CODE', 'DESCRIPTION', 'QTY', 'UM', 'PRICE', 'TAX', 'AMOUNT'],
+                    ['3/4/2021', 'A123', 'Consulting Services', '2', 'hours', '$30.00', '$6.00', '$60.00'],
+                    ['3/5/2021', 'B456', 'Document Fee', '3', '', '$10.00', '$3.00', '$30.00'],
+                ],
+            },
+            {
+                id: 'p1_e8',
+                data: [
+                    ['SALESPERSON', 'P.O.NUMBER', 'REQUISITIONER'],
+                    ['', 'PO-3333', ''],
+                ],
+            },
+        ];
+        return result;
+    }
+
+    it('excludes the line-items table by header + row count, keeps metadata tables', () => {
+        expect(otherDetectedTables(withTables()).map((t) => t.id)).toEqual(['p1_e8']);
+        expect(otherDetectedTables(makeInvoiceResult())).toEqual([]);
+    });
+
+    it('renders collapsed details with escaped cell data, or empty when N=0', () => {
+        const result = withTables();
+        result.tables[1].data[1][1] = '<script>PO-3333</script>';
+        const html = renderOtherTables(result);
+        expect(html).toContain('<details class="kie-other-tables-details">');
+        expect(html).toContain('Other Detected Tables (1)');
+        expect(html).not.toContain(' open>');
+        expect(html).toContain('&lt;script&gt;PO-3333&lt;/script&gt;');
+        expect(html).not.toContain('<script>');
+        expect(renderOtherTables(makeInvoiceResult())).toBe('');
+    });
+
+    it('updateOtherTables toggles panel visibility and clears non-enhanced leftovers', () => {
+        setupFieldsDom();
+        const panel = document.getElementById('kieOtherTablesPanel');
+        const host = document.getElementById('kieOtherTables');
+        updateOtherTables(withTables());
+        expect(panel.classList.contains('hidden')).toBe(false);
+        expect(host.textContent).toContain('Other Detected Tables (1)');
+        updateOtherTables(makeInvoiceResult());
+        expect(panel.classList.contains('hidden')).toBe(true);
+        expect(host.innerHTML).toBe('');
+        updateOtherTables({ view: { fields: {} }, tables: withTables().tables });
+        expect(panel.classList.contains('hidden')).toBe(true);
     });
 });

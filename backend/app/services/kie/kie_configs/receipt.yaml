@@ -12,7 +12,7 @@ prompt_template: |
   5. 建议小费比例（suggested_tip_percent）：若票面印刷如 “15%”“18%”“20%” 等建议比例，填入该字段；无则 ""。
   6. 合计：优先以票面 printed 的 Subtotal / Tax / Tip / Total；若只能可靠识别 Total，其余金额字段可填 ""。
   7. 中英文混排时保留原文，不要翻译商家名或菜品名。
-  8. 商品明细（items）逐行枚举全部可见行，一行不漏；无法确认的行值填 ""，并在该行输出 "low_confidence": true；不要编造行。items 使用 total_price（该行合计金额）；若票面出现单价列，可另输出 unit_price 但 presence 标 uncertain；行内 item_date 仅票面明确出现时填，否则 ""。
+  8. 商品明细（items）逐行枚举全部可见行，一行不漏；先数票面 items 的数据行数，输出的行数必须与之一致；表头行、小计/合计/税额行不是 items 行，不得输出为 items 行。每行按 schema 固定输出全部列（列名与列序按 schema），不要增删列、不要改列名；票面上没有的列 value 填 ""，并将该行 "low_confidence": true；在该行集输出完毕之前不得结束 JSON 输出。无法确认的行值填 ""，并在该行输出 "low_confidence": true；不要编造行。items 使用 total_price（该行合计金额）；若票面出现单价列，可另输出 unit_price 但 presence 标 uncertain；行内 item_date 仅票面明确出现时填，否则 ""。
   9. 所有 schema 字段都必须出现；票面找不到的，value 一律填 ""（数组填 []），禁止填 not_present、none、N/A、unknown 等任何占位词面——「不存在」只通过第 10 条的 presence 键表达，绝不写进 value。
   10. 字段存在性（presence）：文档中确实不存在的字段输出 "presence": "not_present"；尝试提取但不确定的输出 "presence": "uncertain"；正常提取输出 "presence": "present"。items 每行同样可带 presence/low_confidence。
   11. 字段置信度：每个字段输出 0-1 的 "confidence" 数值（对提取正确性的自我评估；纯字符串字段值本身不变）。
@@ -21,6 +21,7 @@ prompt_template: |
   JSON 模板：
   ```json
   {{ schema_json }}
+  再次强调：items 每行必须含全部列键（description / quantity / total_price / item_date），缺列填 ""，行数与票面数据行一致，全部行输出完毕后才可结束 JSON。
 schema:
   receipt_number: 收据编号
   receipt_date: 收据日期
@@ -53,5 +54,13 @@ schema:
           presence: present
         quantity:
           value: "1"
+          confidence: 0.9
+          presence: present
+        total_price:
+          value: <票面原样该行合计金额>
+          confidence: 0.9
+          presence: present
+        item_date:
+          value: <票面原样行日期；票面无则 "">
           confidence: 0.9
           presence: present

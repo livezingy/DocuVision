@@ -7,6 +7,12 @@
     "salesperson": "Paul",
     "receipt_number": {"presence": "not_present"},
     "tip": {"presence": "not_present"},
-    "items_count": 2
+    "items_count": 2,
+    "items_columns": {
+      "description": "non_empty",
+      "quantity": "non_empty",
+      "total_price": "non_empty",
+      "item_date": "optional"
+    }
   }
 }

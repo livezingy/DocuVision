@@ -11,7 +11,7 @@ prompt_template: |
   4. 发票号码（invoice_number）与税号（seller_tax_id / buyer_tax_id）分开提取：号码按所见字符抄写，含字母、横线、空格时保留原格式，不要混淆两类编号。
   5. 日期字段保持票面格式（含分隔符、中文或英文月份），不要擅自改为其他格式。
   6. 若图片仅为多页发票中的一页，只提取本页可见字段，不可见字段填 ""。
-  7. 表格项目（items）逐行枚举全部可见行，一行不漏；无法确认的行值填 ""，并在该行输出 "low_confidence": true；不要编造行。行内 product_code / item_date 仅票面明确出现时填，否则 ""。
+  7. 表格项目（items）逐行枚举全部可见行，一行不漏；先数票面 items 的数据行数，输出的行数必须与之一致；表头行、小计/合计/税额行不是 items 行，不得输出为 items 行。每行按 schema 固定输出全部六列（description / quantity / unit / unit_price / tax / amount），列名与列序不变，不要增删列、不要改列名；票面上没有的列 value 填 ""，并将该行 "low_confidence": true；在该行集输出完毕之前不得结束 JSON 输出。无法确认的行值填 ""，并在该行输出 "low_confidence": true；不要编造行。行内 product_code / item_date 仅票面明确出现时填，否则 ""。
   8. 中英文混排保留原文，不要翻译公司名或商品名。
   9. 所有 schema 字段都必须出现；票面找不到的，value 一律填 ""（数组填 []），禁止填 not_present、none、N/A、unknown 等任何占位词面——「不存在」只通过第 11 条的 presence 键表达，绝不写进 value。
   10. 若票面可见发票号码、价税合计或销售方名称，对应字段不得留空（invoice_number / total / seller_name）。
@@ -21,6 +21,7 @@ prompt_template: |
   JSON 模板：
   ```json
   {{ schema_json }}
+  再次强调：items 每行必须含全部六列键（description / quantity / unit / unit_price / tax / amount），缺列填 ""，行数与票面数据行一致，全部行输出完毕后才可结束 JSON。
 schema:
   invoice_number: 发票号码
   invoice_date: 开票日期
@@ -66,5 +67,21 @@ schema:
           presence: present
         quantity:
           value: "2"
+          confidence: 0.9
+          presence: present
+        unit:
+          value: <单位，如 "hours" / "pcs"；票面无则 "">
+          confidence: 0.9
+          presence: present
+        unit_price:
+          value: <票面原样单价>
+          confidence: 0.9
+          presence: present
+        tax:
+          value: <票面原样行税额；票面无该列则 "">
+          confidence: 0.9
+          presence: present
+        amount:
+          value: <票面原样行金额>
           confidence: 0.9
           presence: present

@@ -14,6 +14,14 @@
     "service_start_date": {"non_empty": true},
     "service_end_date": {"non_empty": true},
     "presence_not_present": [],
-    "items_count": 3
+    "items_count": 3,
+    "items_columns": {
+      "description": "non_empty",
+      "quantity": "non_empty",
+      "unit": "non_empty",
+      "unit_price": "non_empty",
+      "tax": "non_empty",
+      "amount": "non_empty"
+    }
   }
 }

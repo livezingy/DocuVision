@@ -105,6 +105,21 @@ def test_b2_schema_json_output_format_structure() -> None:
     assert "unit_price" not in parsed
 
 
+def test_b2_prompt_rule8_column_lock() -> None:
+    prompt = _load_config()["prompt_template"]
+    assert "先数票面 items 的数据行数" in prompt
+    assert "不要增删列" in prompt
+    assert "不得结束 JSON" in prompt
+    # tail reinforcement (P-059 §2.2b) must echo rule 8
+    assert "再次强调：items 每行必须含全部列键" in prompt
+
+
+def test_b2_output_format_items_schema_columns_demo() -> None:
+    parsed = json.loads(_schema_json(_load_config()))
+    row = parsed["output_format"]["items"][0]
+    assert set(row.keys()) == {"description", "quantity", "total_price", "item_date"}
+
+
 def test_b2_get_prompt_smoke() -> None:
     from app.services.kie.KieManager import KieManager
 

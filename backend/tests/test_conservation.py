@@ -75,6 +75,28 @@ def test_invoice_chain_all_green_v2_wrapper() -> None:
     assert by_eq["subtotal == Σ items.amount"]["passed"] is True
     assert by_eq["total == subtotal + tax_total"]["passed"] is True
     assert by_eq["amount_due == total + previous_unpaid_balance"]["passed"] is True
+    # P-058: row completeness must unwrap v2 object-form items.value.
+    assert by_eq["len(items) == sum_items_count"]["passed"] is True
+    assert by_eq["len(items) == sum_items_count"]["lhs"] == 3
+    assert by_eq["len(items) == sum_items_count"]["rhs"] == 3
+    assert len(results) == 5
+
+
+def test_receipt_chain_all_green_v2_wrapper() -> None:
+    v2 = {
+        "schema_version": 2,
+        "doc_type": "receipt",
+        "fields": {
+            name: {"value": val, "confidence": None, "presence": "present", "bbox": None}
+            for name, val in _RECEIPT_V1.items()
+        },
+    }
+    results = validate_conservation("receipt", v2)
+    by_eq = _by_equation(results)
+    assert all(entry["passed"] is True for entry in results)
+    assert by_eq["len(items) == sum_items_count"]["lhs"] == 2
+    assert by_eq["len(items) == sum_items_count"]["rhs"] == 2
+    assert len(results) == 4
 
 
 def test_receipt_chain_all_green() -> None:
@@ -209,6 +231,24 @@ def test_row_completeness_broken() -> None:
     results2 = validate_conservation("invoice", fields)
     by_eq2 = _by_equation(results2)
     assert by_eq2["len(items) == sum_items_count"]["passed"] is True  # 0 == 0
+
+
+def test_row_completeness_v2_non_list_items_no_false_negative() -> None:
+    # P-058: v2 object-form items without a list value behaves like the v1
+    # corrupted-items case (0 == 0), never the old 3 == 0 false negative.
+    for bad_items in ({"corrupted": True}, {"value": "garbled"}):
+        v2 = {
+            "schema_version": 2,
+            "doc_type": "invoice",
+            "fields": {
+                "subtotal": {"value": "$100.00"},
+                "items": bad_items,
+            },
+        }
+        by_eq = _by_equation(validate_conservation("invoice", v2))
+        assert by_eq["len(items) == sum_items_count"]["lhs"] == 0
+        assert by_eq["len(items) == sum_items_count"]["rhs"] == 0
+        assert by_eq["len(items) == sum_items_count"]["passed"] is True
 
 
 def test_unsupported_doc_type_returns_empty() -> None:

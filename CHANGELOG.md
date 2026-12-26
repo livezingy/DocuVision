@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+### Removed
+
+### Changed
+
+### Fixed
+
+## [1.15.0] — 2026-12-26
+
+> **P-KIE-P3 — KIE enhanced 域右栏五段直出（2026-12-25，PR #139）**: enhanced 域结果页右栏重构为五段理想态（fields 卡 / other-tables 面板排除判据 header≥2 line-keys AND 行数==items.length / 导出行 zip / 三按钮区），P3 主干 + follow-up（d554249）两笔并入 merge；补核销含 result.js bar 复位、overlay-render tooltip confidence 取值修正（P2b F1 同型缺陷第三触面）、e2e UI-EN 三 case 把 P3 核心验收 e2e 化。vitest 128/128、F1-F7/C1-C9 全绿。域边界裁决沿袭：layout 等非增强域零改动。
+
+> **P-058 — KIE 守恒行完整性修复（2026-12-25，PR #140）**: `_declared_items_count` 解包 fields_v2 items 委托 `sum_items_count`——守恒 row completeness 等式此前对 v2 结构恒假阴（残缺样本 1 行 2 列本应 1==1 PASS 却触发误报）。修复后目标等式 invoice 1==1 / receipt 2==2 双 PASS（live 严格复算），守恒红行对真实缺失照常报警——判据与合法残缺语义对齐。Cloud trial_judge 复跑全绿。
+
+> **P-059 — KIE prompt 列完整约束 + GT 列级期望（2026-12-25，PR #141）**: invoice/receipt prompt 列锁（schema 固定列逐行输出 + 行计数先验 + 装饰行排除 + 尾部格式强化 + 不得提前结束 JSON）+ GT `expect.items_columns` 列级期望 + trial_judge v2.2 判据消费。**Cloud N=5 独立复跑行完整率 80%→0%（5/5，kie_input UUID 互异）· judge 35/35 ×5**（残缺形态 = 生成层抽行不稳定，取证批 N=5 4/5 残缺 + 三次独立复现定性）；judge 27 项 pinned 零回归；pytest 880（**876+4 纯增量 @ #141 时点口径，非 v1.15 全量**；#142 后全量 = 894 passed/14 skipped，见能力卡 v1.14 行 6）。GT 判据以票面实证为准（17:31 基线 unit 值系模型编造，row2 UM 列票面空白——**禁从模型历史输出反推 GT**）。
+
+### Added
+
 - **P-KIE-P4 — 云侧一键取证脚本（`scripts/cloud/p4_evidence_verify.sh`）**: P4 三按钮接线（W1 弹层 / W2 Proof Pack image 分支 / W3 单任务 Sheets 直推）的 Cloud 轮次一键 runner，骨架沿用 `cloud_r003_r004_verify.sh`（版本核验默认钉 `f0f882b` 祖先模式 / 自包含 Python 探针 / 三态判定 / verdict 草稿 + 回传清单 + tar 打包，`--self-test` 8/8）。可自动面：P4 契约单测（mock 无 GPU）、W2 真链（analyze 图片样本 → proofpack 下载 → zip 五条目 / manifest `input_kind:image` / report 三键 / 负向 404）、W3 真链（映射样本 → `sheets-push` 幂等两跑 → 行数守恒 + `cred_leak` 核验，凭据经环境变量/请求体、目标 worksheet 独立命名避开旧 e2e 残留）、无凭据 409 腿（`RUN_SHEETS_409=1`）、合成 perturbed 收据夹具（`MAKE_PERTURBED=1`，synthetic 标注）。不可自动面（UI trial 截图 8 张）始终生成 `p4_ui_manual_checklist.md` 手工清单；UNRUN 如实申报，never forced pass。鉴权按 `backend/app/core/trial_auth.py` 实现 `X-API-Key`（修正 trace §5 的 Bearer 笔误）。
 
 - **P-054 — 会计导出摄取适配器（四类 CSV/XLSX → 统一规范化 schema）**: 新增 `services/accounting_ingest` 域（models/validators/parsers）与 `POST /api/v1/accounting/ingest` 路由（multipart 上传，D1=甲）；四类报表（trial_balance / ar_ap_aging / budget / gl_detail）× 两平台（xero / qbo）解析为冻结字段名的 AccountingIngest schema，六子类 fail-loudly 异常（零静默修正、零猜小数点）、TB 借贷平衡与账龄桶校验；金样 8 份入 `tests/golden/accounting/` 由独立 `test_accounting_golden.py` 棘轮机检；依赖零新增（pandas 2.1.4 / openpyxl 3.1.2 同栈）；D2=甲电子发票 XML 本批不入。真实样本采集与 CI 云端验证见执行包 v3 §6 / AC1 / AC6。

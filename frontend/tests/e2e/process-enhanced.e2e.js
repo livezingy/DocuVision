@@ -1,8 +1,9 @@
-/* global getComputedStyle */
+/* global getComputedStyle, window */
+const fs = require('node:fs');
 const { test, expect } = require('./helpers/coverage');
 const { installProApiMocks } = require('./helpers/mock-pro-api');
 const { gotoApp } = require('./helpers/app-boot');
-const { sampleImagePath } = require('./helpers/e2e-fixtures');
+const { sampleImagePath, zipEntryNames, TINY_PNG_BYTES } = require('./helpers/e2e-fixtures');
 
 const INDEX_URL = process.env.PW_INDEX_URL || 'http://127.0.0.1:8000/frontend/index.html';
 
@@ -96,5 +97,104 @@ test.describe('UI-EN Enhanced domain', () => {
     await page.locator('#queueList .queue-item .queue-item-action').first().click();
     await expect(page.locator('.content-sub-tabs')).not.toHaveClass(/hidden/);
     await expect(page.locator('.content-sub-tabs')).toBeVisible();
+  });
+});
+
+async function runEnhancedAnalysis(page, options) {
+  const mock = await installProApiMocks(page, options);
+  await gotoApp(page, INDEX_URL);
+  await page.locator('#fileInput').setInputFiles(sampleImagePath());
+  await expect(page.locator('#queueList .queue-item').first()).toHaveCount(1);
+  await page.locator('#runAnalysisBtn').click();
+  await expect(page.locator('#queueList .queue-item').first()).toHaveClass(/completed/, { timeout: 30000 });
+  return mock;
+}
+
+/**
+ * P-KIE-P4 (UI-EN-04/05/06): Review List modal, Proof Pack download and
+ * Push to Google Sheets, driven by the mocked API (no live backend).
+ */
+test.describe('UI-EN Enhanced export & review list (P-KIE-P4)', () => {
+  test('UI-EN-04 perturbed receipt Review List opens the flagged row and locates it', async ({ page }) => {
+    await runEnhancedAnalysis(page, { qualityPreset: 'enhanced_receipt_perturbed' });
+
+    const reviewBtn = page.locator('#btnReviewList');
+    await expect(reviewBtn).toHaveClass(/kie-review-btn--warn/);
+    await expect(reviewBtn).toContainText('1 flagged');
+    await expect(reviewBtn).toBeEnabled();
+    await expect(page.locator('#contentValidation .kie-validation-row--fail')).toHaveCount(1);
+
+    await reviewBtn.click();
+    const modal = page.locator('#reviewListModal');
+    await expect(modal).toHaveClass(/active/);
+    await expect(page.locator('#reviewListModalTitle')).toHaveText('Review List');
+    const items = modal.locator('.review-list-item');
+    await expect(items).toHaveCount(1);
+    await expect(items.first()).toContainText('total == subtotal + tax');
+    await expect(items.first()).toContainText('lhs: 999');
+    await expect(items.first()).toContainText('rhs: 99');
+    await expect(modal.locator('input, textarea, select')).toHaveCount(0);
+
+    await items.first().click();
+    await expect(page.locator('#contentValidation .kie-validation-row--fail'))
+      .toHaveClass(/kie-validation-row--flash/);
+    await page.keyboard.press('Escape');
+    await expect(modal).not.toHaveClass(/active/);
+  });
+
+  test('UI-EN-05 Export Proof Pack downloads a zip with original, report and manifest', async ({ page }) => {
+    await runEnhancedAnalysis(page, { qualityPreset: 'enhanced_invoice' });
+
+    const btn = page.locator('#btnExportProofPack');
+    await expect(btn).toBeEnabled();
+    const downloadPromise = page.waitForEvent('download');
+    await btn.click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/proofpack\.zip$/);
+
+    const filePath = await download.path();
+    const buf = fs.readFileSync(filePath);
+    expect(buf.subarray(0, 4).toString('latin1')).toBe('PK\u0003\u0004');
+    expect(zipEntryNames(buf)).toEqual(
+      expect.arrayContaining(['original.png', 'report.json', 'manifest.json']),
+    );
+    expect(buf.includes(TINY_PNG_BYTES)).toBe(true);
+    const text = buf.toString('utf8');
+    expect(text).toContain('"kie_meta"');
+    expect(text).toContain('"input_kind": "image"');
+    await expect(page.locator('.notification.notification-success')).toContainText('Proof Pack downloaded');
+    await expect(btn).toBeEnabled();
+  });
+
+  test('UI-EN-06 Push to Google Sheets reports success and the not-configured error', async ({ page }) => {
+    await runEnhancedAnalysis(page, { qualityPreset: 'enhanced_invoice' });
+
+    const btn = page.locator('#btnPushSheets');
+    await expect(btn).toBeEnabled();
+    await btn.click();
+    await expect(page.locator('.notification.notification-success'))
+      .toContainText('Pushed 2 rows to Google Sheets');
+    await expect(btn).toBeEnabled();
+
+    // Unconfigured leg: answer the 409 in-page (same status/body as the backend). A real
+    // network 409 makes Chromium log "Failed to load resource" as a console.error, which
+    // the runtime-error gate would flag; P-KIE-P4 keeps expected-errors.json empty.
+    await page.evaluate(() => {
+      const originalFetch = window.fetch.bind(window);
+      window.fetch = async (input, init) => {
+        const url = typeof input === 'string' ? input : input.url;
+        if (url.includes('/sheets-push')) {
+          return new Response(JSON.stringify({
+            detail: 'Sheets export not configured: missing GOOGLE_SERVICE_ACCOUNT_FILE credentials',
+          }), { status: 409, headers: { 'Content-Type': 'application/json' } });
+        }
+        return originalFetch(input, init);
+      };
+    });
+    await btn.click();
+    const errorNote = page.locator('.notification.notification-error');
+    await expect(errorNote).toContainText('Push to Google Sheets failed');
+    await expect(errorNote).toContainText('not configured');
+    await expect(btn).toBeEnabled();
   });
 });

@@ -19,6 +19,11 @@ import html as _html
 import json
 from typing import Any, Dict, List, Optional
 
+from app.services.proof_report_kie import (
+    KIE_LITERALS,
+    append_kie_sections,
+    kie_report_sections,
+)
 from app.services.table_cell_confidence import LOW_CONFIDENCE_CUT, summarize_cell_confidence
 
 _PROVENANCE_CONFIRMED = "text_confirmed"
@@ -111,6 +116,9 @@ _LITERALS: Dict[str, Dict[str, str]] = {
         "grid_note": "说明：已核对/已修正框直接锚定在页面印刷字符上（精确）；未能可信对齐的数值不画框，明细见复核清单与 report.json。",
     },
 }
+
+for _lang, _kie_literals in KIE_LITERALS.items():
+    _LITERALS[_lang].update(_kie_literals)
 
 
 def build_report_data(
@@ -222,6 +230,8 @@ def build_report_data(
     annotation_summary = dict(annotation or {})
     annotation_summary["counts_match_quality"] = counts_match
 
+    kie = kie_report_sections(result)
+
     return {
         "header": {
             "filename": meta.get("filename") or "",
@@ -254,6 +264,9 @@ def build_report_data(
             "figure_integrity_warning_count": int(quality.get("figure_integrity_warning_count") or 0),
         },
         "annotation_summary": annotation_summary,
+        "kie_fields": kie["kie_fields"],
+        "validation_conservation": kie["validation_conservation"],
+        "kie_meta": kie["kie_meta"],
         "footer": {
             "privacy": _PRIVACY_TEXT,
             "app_version": meta.get("app_version") or "",
@@ -370,6 +383,8 @@ def render_report_html(
         banner = "<div class='banner'>{}</div>".format(
             _esc(t["doc_skipped"].format(reason=annotation["document_skipped_reason"]))
         )
+    if annotation.get("degraded_image"):
+        banner += "<div class='banner'>{}</div>".format(_esc(t["kie_degraded_note"]))
 
     skipped = annotation.get("pages_skipped") or {}
     skipped_detail = ", ".join("{}: {}".format(k, v) for k, v in sorted(skipped.items())) or "0"
@@ -467,6 +482,9 @@ def render_report_html(
     parts.append("<p class='muted'>{}</p>".format(_esc(t["grid_note"])))
     if not annotation.get("counts_match_quality", True):
         parts.append("<p class='warn'>{}</p>".format(_esc(t["consistency_warning"])))
+
+    # P-KIE-P4 W2: KIE evidence sections (fields_v2 / conservation / kie_meta).
+    append_kie_sections(parts, report_data, t)
 
     footer = report_data["footer"]
     parts.append(

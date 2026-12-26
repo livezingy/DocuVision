@@ -186,6 +186,12 @@
     "docstring": "Convert PDF page to image for display.\nReturns the first page as PNG image for PDF files, or original image for image files.",
     "decorator_kwargs": []
   },
+  "GET /api/v1/tasks/{task_id}/proofpack": {
+    "name": "get_task_proof_pack",
+    "signature": "task_id: str",
+    "docstring": "Build and stream the proof pack zip (annotated.pdf + report + manifest).\n\nP-KIE-P4 W2: thin endpoint over ``app.services.proof_pack.build_proof_pack``\n(never silently empty; contract errors -> 422, renderer failures -> 500).",
+    "decorator_kwargs": []
+  },
   "GET /api/v1/tasks/{task_id}/result": {
     "name": "get_task_result",
     "signature": "task_id: str",
@@ -343,6 +349,12 @@
     "name": "cancel_task",
     "signature": "task_id: str",
     "docstring": "Cancel a running task",
+    "decorator_kwargs": []
+  },
+  "POST /api/v1/tasks/{task_id}/sheets-push": {
+    "name": "push_task_to_sheets",
+    "signature": "task_id: str, payload: Optional[Dict[str, Any]]=Body(default=None)",
+    "docstring": "Push one task's mapping-result rows to Google Sheets (idempotent upsert).\n\nP-KIE-P4 W3: thin endpoint over ``export_task_to_sheets`` (single-task\nform; the batch.completed closure path is untouched). Missing credentials\nor target spreadsheet -> 409 with a clear not-configured message.",
     "decorator_kwargs": []
   },
   "POST /api/v1/trial/gt-diff/{task_id}": {

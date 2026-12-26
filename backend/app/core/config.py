@@ -55,6 +55,10 @@ class Settings(BaseSettings):
             "GOOGLE_SERVICE_ACCOUNT_FILE", "GOOGLE_APPLICATION_CREDENTIALS"
         ),
     )
+    # P-KIE-P4 W3: default target spreadsheet for the single-task "Push to
+    # Google Sheets" button; empty = not configured (the endpoint returns a
+    # clear 409). Batch exports keep their per-batch options.sheets_export.
+    GOOGLE_SHEETS_SPREADSHEET_ID: str = ""
 
     # OCR
     OCR_LANG: str = "ch"  # ch, en, multi

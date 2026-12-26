@@ -3,13 +3,18 @@
  * Covers: data extraction/count, ✓/✗ row rendering (failed rows expand lhs/rhs + note),
  * panel visibility, Review List (N flagged) count/disabled state and the HITL bridge.
  */
-import { beforeEach, describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import {
     initResultPanelsValidation,
     validationList,
     countFlaggedValidation,
     renderValidationRow,
     updateContentValidation,
+    reviewListModalItems,
+    renderReviewListModal,
+    openReviewListModal,
+    closeReviewListModal,
+    locateValidationRow,
 } from '../../modules/result-panels/validation.js';
 
 function makeConservation() {
@@ -21,7 +26,12 @@ function makeConservation() {
 
 function setupValidationDom() {
     document.body.innerHTML = `
-      <button class="nav-tab" data-tab="reviews" id="reviewsTab">Reviews</button>
+      <div class="modal" id="reviewListModal">
+        <div class="modal-header">
+          <button class="modal-close" id="reviewListModalCloseBtn" type="button">x</button>
+        </div>
+        <div class="modal-body"><div class="review-list" id="reviewListModalBody"></div></div>
+      </div>
       <div class="kie-panel hidden" id="kieValidationPanel"><div id="contentValidation"></div></div>
       <button id="btnReviewList" disabled>Review List (0 flagged)</button>`;
 }
@@ -122,21 +132,119 @@ describe('updateContentValidation DOM', () => {
         expect(btn.querySelector('strong')).toBeNull();
     });
 
-    it('clicking Review List opens the reviews nav tab (HITL bridge)', () => {
+    it('clicking Review List opens the read-only Review List modal (W1)', () => {
         updateContentValidation({ validation_conservation: makeConservation() });
-        let opened = false;
-        document.getElementById('reviewsTab').addEventListener('click', () => { opened = true; });
+        const modal = document.getElementById('reviewListModal');
+        expect(modal.classList.contains('active')).toBe(false);
         document.getElementById('btnReviewList').click();
-        expect(opened).toBe(true);
+        expect(modal.classList.contains('active')).toBe(true);
     });
 
-    it('initResultPanelsValidation binds the Review List bridge button', () => {
-        let opened = false;
-        document.getElementById('reviewsTab').addEventListener('click', () => { opened = true; });
+    it('initResultPanelsValidation binds the Review List button and modal (W1)', () => {
         initResultPanelsValidation({});
-        const btn = document.getElementById('btnReviewList');
-        btn.disabled = false;
-        btn.click();
-        expect(opened).toBe(true);
+        expect(document.getElementById('btnReviewList').dataset.bound).toBe('1');
+        expect(document.getElementById('reviewListModal').dataset.bound).toBe('1');
+    });
+});
+
+describe('review list modal (W1)', () => {
+    beforeEach(setupValidationDom);
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('renders one item per flagged row across the three data shapes (same-source assertion)', () => {
+        const rows = [
+            { equation: 'ok == ok', lhs: 1, rhs: 1, passed: true },
+            { equation: 'total == subtotal + tax', lhs: 110, rhs: 120, passed: false, note: 'tax mismatch' },
+            { equation: 'qty == sum(items.qty)', lhs: 2, rhs: 3, passed: false, note: 'qty missing' },
+        ];
+        for (const result of [
+            { validation_conservation: rows },
+            { kie_validation_conservation: rows },
+            { metadata: { validation_conservation: rows } },
+        ]) {
+            expect(reviewListModalItems(result)).toHaveLength(countFlaggedValidation(result));
+            expect(reviewListModalItems(result)).toHaveLength(2);
+        }
+        const html = renderReviewListModal({ validation_conservation: rows });
+        expect(html.match(/class="review-list-item"/g)).toHaveLength(2);
+        expect(html).toContain('total == subtotal + tax');
+        expect(html).toContain('lhs: 110');
+        expect(html).toContain('rhs: 120');
+        expect(html).toContain('tax mismatch');
+        expect(html).toContain('qty missing');
+        expect(html).not.toContain('ok == ok');
+    });
+
+    it('is a read-only list: only item buttons, no inputs or editable hosts', () => {
+        updateContentValidation({ validation_conservation: makeConservation() });
+        document.getElementById('btnReviewList').click();
+        const body = document.getElementById('reviewListModalBody');
+        expect(body.querySelectorAll('.review-list-item')).toHaveLength(1);
+        expect(body.querySelectorAll('input, textarea, select, [contenteditable]')).toHaveLength(0);
+        expect(body.querySelector('.review-list-item').getAttribute('type')).toBe('button');
+    });
+
+    it('shows the explicit empty state when nothing is flagged', () => {
+        expect(renderReviewListModal({})).toContain('No flagged validation items.');
+        expect(renderReviewListModal({ validation_conservation: [{ equation: 'ok', passed: true }] }))
+            .toContain('No flagged validation items.');
+    });
+
+    it('escapes equation and note HTML in modal items', () => {
+        const html = renderReviewListModal({
+            validation_conservation: [
+                { equation: '<img src=x onerror=alert(1)>', lhs: 1, rhs: 2, passed: false, note: '<b>bad</b>' },
+            ],
+        });
+        expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+        expect(html).toContain('&lt;b&gt;bad&lt;/b&gt;');
+        expect(html).not.toContain('<img src=x');
+        expect(html).not.toContain('<b>bad</b>');
+    });
+
+    it('clicking a flagged item locates and flashes the matching validation panel row', () => {
+        vi.useFakeTimers();
+        updateContentValidation({ validation_conservation: makeConservation() });
+        document.getElementById('btnReviewList').click();
+        const item = document.querySelector('#reviewListModalBody .review-list-item');
+        expect(item.dataset.validationIndex).toBe('1');
+        item.click();
+        const rows = document.querySelectorAll('#contentValidation .kie-validation-row');
+        expect(rows[0].classList.contains('kie-validation-row--flash')).toBe(false);
+        expect(rows[1].classList.contains('kie-validation-row--flash')).toBe(true);
+        expect(document.getElementById('kieValidationPanel').classList.contains('hidden')).toBe(false);
+        vi.advanceTimersByTime(2000);
+        expect(rows[1].classList.contains('kie-validation-row--flash')).toBe(false);
+    });
+
+    it('locateValidationRow returns false when the target row is absent', () => {
+        expect(locateValidationRow(3)).toBe(false);
+    });
+
+    it('openReviewListModal returns false when the modal host is missing', () => {
+        document.body.innerHTML = '';
+        expect(openReviewListModal({})).toBe(false);
+    });
+
+    it('close channels: close button, backdrop click and Escape all dismiss the modal', () => {
+        const modal = document.getElementById('reviewListModal');
+        openReviewListModal({ validation_conservation: makeConservation() });
+        expect(modal.classList.contains('active')).toBe(true);
+        document.getElementById('reviewListModalCloseBtn').click();
+        expect(modal.classList.contains('active')).toBe(false);
+
+        openReviewListModal({ validation_conservation: makeConservation() });
+        modal.click();
+        expect(modal.classList.contains('active')).toBe(false);
+
+        openReviewListModal({ validation_conservation: makeConservation() });
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        expect(modal.classList.contains('active')).toBe(false);
+
+        openReviewListModal({ validation_conservation: makeConservation() });
+        closeReviewListModal();
+        expect(modal.classList.contains('active')).toBe(false);
     });
 });

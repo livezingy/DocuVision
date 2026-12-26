@@ -12,11 +12,12 @@ log strings) are cleaned.
 
 from __future__ import annotations
 
+import asyncio
 import os
 from io import BytesIO
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Body, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, Response
 from loguru import logger
 
@@ -419,3 +420,77 @@ async def export_result(task_id: str, format: str, include: str = ""):
     except Exception as e:
         logger.error(f"Export failed: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+def _completed_task_result(task_id: str, action: str) -> tuple[dict, dict]:
+    task = tasks.get(task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    if task.get("status") not in ("succeeded", "completed"):
+        raise HTTPException(status_code=400, detail="Task not completed")
+    result = task.get("result")
+    if not isinstance(result, dict):
+        raise HTTPException(status_code=409, detail=f"Task has no result to {action}")
+    return task, result
+
+
+@router.get("/api/v1/tasks/{task_id}/proofpack")
+async def get_task_proof_pack(task_id: str):
+    """Build and stream the proof pack zip (annotated.pdf + report + manifest).
+
+    P-KIE-P4 W2: thin endpoint over ``app.services.proof_pack.build_proof_pack``
+    (never silently empty; contract errors -> 422, renderer failures -> 500).
+    """
+    task, result = _completed_task_result(task_id, "package")
+    file_path = str(task.get("file_path") or "")
+    if not file_path or not os.path.isfile(file_path):
+        raise HTTPException(status_code=404, detail="Original file not found")
+
+    from app.services.proof_pack import ProofPackError, ProofRenderError
+    from app.services.proof_pack import build_task_proof_pack
+
+    result_path = await export_service.to_json(result, task_id)
+    try:
+        filename, zip_path = build_task_proof_pack(
+            task_id=task_id,
+            result=result,
+            task=task,
+            result_path=result_path,
+            out_dir=os.path.join(settings.OUTPUT_DIR, task_id, "proof_pack"),
+            app_version=settings.APP_VERSION,
+        )
+    except ProofRenderError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except ProofPackError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return FileResponse(zip_path, filename=filename, media_type="application/zip")
+
+
+@router.post("/api/v1/tasks/{task_id}/sheets-push")
+async def push_task_to_sheets(
+    task_id: str, payload: Optional[Dict[str, Any]] = Body(default=None)
+):
+    """Push one task's mapping-result rows to Google Sheets (idempotent upsert).
+
+    P-KIE-P4 W3: thin endpoint over ``export_task_to_sheets`` (single-task
+    form; the batch.completed closure path is untouched). Missing credentials
+    or target spreadsheet -> 409 with a clear not-configured message.
+    """
+    task, result = _completed_task_result(task_id, "push")
+    from app.services.sheets_export_service import SheetsNotConfiguredError
+    from app.services.sheets_export_service import push_task_to_sheets_summary
+
+    try:
+        return await asyncio.to_thread(
+            push_task_to_sheets_summary,
+            task_id,
+            file_name=str(task.get("file_name") or ""),
+            task_result=result,
+            payload=payload,
+            credentials_file=settings.GOOGLE_SERVICE_ACCOUNT_FILE,
+            default_spreadsheet_id=getattr(settings, "GOOGLE_SHEETS_SPREADSHEET_ID", ""),
+        )
+    except SheetsNotConfiguredError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc

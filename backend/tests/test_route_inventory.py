@@ -5,9 +5,9 @@ the paddle stack. Works before and after the split: it reads both the legacy
 ``@app.<method>`` decorators (``main.py``) and the per-domain
 ``@router.<method>`` decorators (``backend/app/routers/*.py``).
 
-The expected set is the frozen v1.8.1 route inventory (55 routes). Any added or
-removed route must update this set *and* the full OpenAPI snapshot
-(``test_openapi_snapshot_full.py``).
+The expected set is the frozen v1.8.1 route inventory with later additions
+(58 routes). Any added or removed route must update this set *and* the full
+OpenAPI snapshot (``test_openapi_snapshot_full.py``).
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ ROUTERS_DIR = APP_DIR / "routers"
 
 _ROUTE_METHODS = {"get", "post", "put", "delete", "patch", "websocket"}
 
-# Frozen v1.8.1 inventory: 55 (method, path) pairs.
+# Frozen v1.8.1 inventory + later additions: 58 (method, path) pairs.
 EXPECTED_ROUTES: set[tuple[str, str]] = {
     # system
     ("GET", "/"),
@@ -56,6 +56,8 @@ EXPECTED_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/v1/tasks/{task_id}/figures/{figure_id}"),
     ("GET", "/api/v1/tasks/{task_id}/page-image/{page_num}"),
     ("GET", "/api/v1/tasks/{task_id}/export/{format}"),
+    ("GET", "/api/v1/tasks/{task_id}/proofpack"),
+    ("POST", "/api/v1/tasks/{task_id}/sheets-push"),
     # trial
     ("POST", "/api/v1/trial/gt-diff/{task_id}"),
     ("GET", "/api/v1/trial/gt-diff/{task_id}/report"),
@@ -96,7 +98,7 @@ EXPECTED_ROUTES: set[tuple[str, str]] = {
     ("POST", "/api/v1/accounting/ingest"),
 }
 
-EXPECTED_COUNT = 56
+EXPECTED_COUNT = 58
 
 
 def _route_from_decorator(dec: ast.AST) -> tuple[str, str] | None:

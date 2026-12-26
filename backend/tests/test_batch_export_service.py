@@ -1045,3 +1045,108 @@ def test_batch_completed_hook_per_order_fallback_dir_and_opt_out(monkeypatch) ->
     monkeypatch.setattr(per_order_export_service, "export_batch_per_order", _never)
     asyncio.run(batch_router._on_batch_completed({"batch_id": "sheet-batch"}))
     assert len(dispatched) == 2
+
+
+# --- P-KIE-P4 W3: single-task Sheets push (export_task_to_sheets) ---
+
+
+def _single_task_result() -> dict:
+    fields = ["po_number", "quantity", "unit_price", "line_total"]
+    return {
+        "mapped_table_fields": fields,
+        "mapped_table_rows": [
+            {
+                "template": "po_line_schema",
+                "page": 1,
+                "row_index": 0,
+                "po_number": "PO-2001",
+                "quantity": "2",
+                "unit_price": "10.50",
+                "line_total": "21.00",
+            },
+            {
+                "template": "po_line_schema",
+                "page": 1,
+                "row_index": 1,
+                "po_number": "PO-2002",
+                "quantity": "",
+                "unit_price": "5.00",
+                "line_total": "5.00",
+            },
+        ],
+    }
+
+
+def test_build_task_sheets_rows_identity_and_schema_order() -> None:
+    from app.services.sheets_export_service import build_task_sheets_rows
+
+    header, rows = build_task_sheets_rows("task-solo", "invoice.png", _single_task_result())
+    assert header[:3] == ["batch_id", "task_id", "file_name"]
+    assert header[3:7] == ["po_number", "quantity", "unit_price", "line_total"]
+    for key, expected in {
+        "batch_id": "",
+        "task_id": "task-solo",
+        "file_name": "invoice.png",
+        "po_number": "PO-2001",
+        "quantity": "2",
+        "unit_price": "10.50",
+        "line_total": "21.00",
+    }.items():
+        assert rows[0][key] == expected
+    assert rows[1]["quantity"] == ""
+
+    empty_header, empty_rows = build_task_sheets_rows("task-solo", "invoice.png", {})
+    assert empty_header == [] and empty_rows == []
+
+
+def test_export_task_to_sheets_upsert_idempotent(monkeypatch) -> None:
+    from app.services import sheets_export_service
+    from app.services.sheets_export_service import export_task_to_sheets
+
+    worksheet = _FakeWorksheet()
+    spreadsheet = _FakeSpreadsheet(worksheet)
+    monkeypatch.setattr(
+        sheets_export_service, "_build_client", _fake_builder(spreadsheet)
+    )
+    result = _single_task_result()
+
+    first = export_task_to_sheets(
+        "task-solo",
+        file_name="invoice.png",
+        task_result=result,
+        credentials_file=_FAKE_CREDENTIALS_FILE,
+        spreadsheet_id=_FAKE_SPREADSHEET_ID,
+    )
+    assert first["appended"] == 2 and first["replaced_tasks"] == 0
+    assert first["worksheet"] == "MappedRows"
+    assert worksheet.rows[0][:3] == ["batch_id", "task_id", "file_name"]
+    assert len(worksheet.rows) == 3  # header + 2 data rows
+
+    # rerun same task -> rows replaced, never duplicated
+    second = export_task_to_sheets(
+        "task-solo",
+        file_name="invoice.png",
+        task_result=result,
+        credentials_file=_FAKE_CREDENTIALS_FILE,
+        spreadsheet_id=_FAKE_SPREADSHEET_ID,
+    )
+    assert second["appended"] == 2 and second["replaced_tasks"] == 1
+    assert len([r for r in worksheet.rows[1:] if r and r[1] == "task-solo"]) == 2
+
+
+def test_export_task_to_sheets_no_mapping_rows_is_noop(monkeypatch) -> None:
+    from app.services import sheets_export_service
+    from app.services.sheets_export_service import export_task_to_sheets
+
+    def _never(_credentials):
+        raise AssertionError("client must not be built without mapping rows")
+
+    monkeypatch.setattr(sheets_export_service, "_build_client", _never)
+    summary = export_task_to_sheets(
+        "task-empty",
+        file_name="x.png",
+        task_result={"view": {}},
+        credentials_file=_FAKE_CREDENTIALS_FILE,
+        spreadsheet_id=_FAKE_SPREADSHEET_ID,
+    )
+    assert summary["appended"] == 0 and summary["skipped"] == "no mapping rows"

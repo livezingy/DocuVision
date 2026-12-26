@@ -19,11 +19,8 @@ import { initHitlReviews, refreshHitlReviews } from './modules/hitl-review.js';
 import { initAnalysisOptionsDialog, openAnalysisOptionsDialog, getProcessingOptions, getSelectedProcessingMode, setSyncProcessingModeUI } from './modules/options-dialog.js';
 import { initResultPanelsFields, fieldLabelFor, updateContentFields as updateContentFieldsV2 } from './modules/result-panels/fields.js';
 import { initResultPanelsValidation, updateContentValidation } from './modules/result-panels/validation.js';
-import {
-    initKieMapping, clearTableMappingEligibility, updateTableMappingEligibility,
-    fetchDocumentProfileForQueueItem, updateDocumentTypeSuggestion, isTableMappingRunBlocked,
-    updateKieQueryFieldsAvailability, buildKieQueryFieldsPayload, updateContentFields,
-} from './modules/kie-mapping.js';
+import { initResultPanelsExportActions, updateResultExportActions } from './modules/result-panels/export-actions.js';
+import { initKieMapping, clearTableMappingEligibility, updateTableMappingEligibility, fetchDocumentProfileForQueueItem, updateDocumentTypeSuggestion, isTableMappingRunBlocked, updateKieQueryFieldsAvailability, buildKieQueryFieldsPayload, updateContentFields } from './modules/kie-mapping.js';
 import {
     initOverlayRender, renderDocumentWithAnnotations, renderTextPreview, highlightResultItem,
 } from './modules/overlay-render.js';
@@ -76,6 +73,7 @@ initResultPanelsTables({ bindTableCardCsvExport });
 initResultPanelsFigures({ fetchAuthedImage });
 initResultPanelsFields({ highlightResultItem });
 initResultPanelsValidation({});
+initResultPanelsExportActions();
 
 // D5 preview-paging (nav / render halves over the shared core base + D10/D7/mediator;
 // same-domain deps are same-directory sibling imports, not injections)
@@ -162,6 +160,7 @@ async function updateResultsDisplay(result) {
     updateContentFields(result);
     updateContentFieldsV2(result);
     updateContentValidation(result);
+    updateResultExportActions();
 
     // Update Result JSON view
     updateResultJson(result);

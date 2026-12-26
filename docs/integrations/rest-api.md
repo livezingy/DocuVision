@@ -6,10 +6,10 @@
 
 ## 端点计数
 
-- OpenAPI distinct paths：50
-- HTTP 端点（OpenAPI operations）：55
+- OpenAPI distinct paths：52
+- HTTP 端点（OpenAPI operations）：57
 - WebSocket 端点（OpenAPI 不表达，取自运行时路由表）：1（`/api/v1/tasks/{task_id}/ws`）
-- **端点总数：56，对账锚 = test_route_inventory.EXPECTED_COUNT（冻结 56）**
+- **端点总数：58，对账锚 = test_route_inventory.EXPECTED_COUNT（冻结 58）**
 
 ## 端点全表（HTTP）
 
@@ -63,13 +63,15 @@
 | 46 | PATCH | `/api/v1/tasks/{task_id}/kie-fields` | Patch Task Kie Fields |
 | 47 | GET | `/api/v1/tasks/{task_id}/layout` | Get Unified Layout Analysis |
 | 48 | GET | `/api/v1/tasks/{task_id}/page-image/{page_num}` | Get Page Image |
-| 49 | GET | `/api/v1/tasks/{task_id}/result` | Get Task Result |
-| 50 | POST | `/api/v1/trial/gt-diff/{task_id}` | Trial Gt Diff |
-| 51 | GET | `/api/v1/trial/gt-diff/{task_id}/report` | Trial Gt Diff Report File |
-| 52 | POST | `/api/v1/upload` | Upload File |
-| 53 | GET | `/api/v1/webhooks` | List Webhooks |
-| 54 | POST | `/api/v1/webhooks` | Register Webhook |
-| 55 | GET | `/health` | Health Check |
+| 49 | GET | `/api/v1/tasks/{task_id}/proofpack` | Get Task Proof Pack |
+| 50 | GET | `/api/v1/tasks/{task_id}/result` | Get Task Result |
+| 51 | POST | `/api/v1/tasks/{task_id}/sheets-push` | Push Task To Sheets |
+| 52 | POST | `/api/v1/trial/gt-diff/{task_id}` | Trial Gt Diff |
+| 53 | GET | `/api/v1/trial/gt-diff/{task_id}/report` | Trial Gt Diff Report File |
+| 54 | POST | `/api/v1/upload` | Upload File |
+| 55 | GET | `/api/v1/webhooks` | List Webhooks |
+| 56 | POST | `/api/v1/webhooks` | Register Webhook |
+| 57 | GET | `/health` | Health Check |
 
 ## WebSocket
 

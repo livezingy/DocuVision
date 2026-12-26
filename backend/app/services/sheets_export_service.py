@@ -37,7 +37,15 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from app.services.batch_service import BatchJob, BatchTask, TaskStatus
 
-__all__ = ["DEFAULT_WORKSHEET", "build_sheets_rows", "export_batch_to_sheets"]
+__all__ = [
+    "DEFAULT_WORKSHEET",
+    "SheetsNotConfiguredError",
+    "build_sheets_rows",
+    "build_task_sheets_rows",
+    "export_batch_to_sheets",
+    "export_task_to_sheets",
+    "push_task_to_sheets_summary",
+]
 
 # Identity columns always first; field columns follow in mapping-result order.
 _IDENTITY_COLUMNS = ("batch_id", "task_id", "file_name")
@@ -90,6 +98,56 @@ def build_sheets_rows(batch: BatchJob) -> Tuple[List[str], List[Dict[str, str]]]
             "task_id": task.task_id,
             "file_name": task.file_name,
         }
+        for col in field_columns:
+            value = row.get(col, "")
+            out[col] = "" if value is None else str(value)
+        rows.append(out)
+    return header, rows
+
+
+class _TaskColumnsView:
+    """Minimal duck-typed view for ``batch_export_service._mapped_rows_columns``:
+    that helper only reads ``batch.tasks[*].result['mapped_table_fields']``."""
+
+    def __init__(self, result: Optional[Dict[str, Any]]) -> None:
+        self.tasks = [self]
+        self.result = result
+
+
+def build_task_sheets_rows(
+    task_id: str, file_name: str, result: Optional[Dict[str, Any]]
+) -> Tuple[List[str], List[Dict[str, str]]]:
+    """(header, rows) for a single task's mapping result (P-KIE-P4 W3).
+
+    Same row source and column order as ``build_sheets_rows`` (T2 stamp wins,
+    legacy first-seen order otherwise), in 1-task form: identity columns
+    ``batch_id`` (empty — a single-task push has no batch) / ``task_id`` /
+    ``file_name``, then the mapping-result field columns.
+    """
+    # same-domain family reuse (batch): the export face's column derivation.
+    from app.services.batch_export_service import _mapped_rows_columns
+
+    result_dict = result if isinstance(result, dict) else {}
+    mapped = result_dict.get("mapped_table_rows")
+    if not isinstance(mapped, list):
+        return [], []
+
+    plain: List[Dict[str, Any]] = []
+    for entry in mapped:
+        if isinstance(entry, dict):
+            row = dict(entry)
+            row["file_name"] = file_name
+            plain.append(row)
+    if not plain:
+        return [], []
+
+    field_columns = [
+        c for c in _mapped_rows_columns(_TaskColumnsView(result_dict), plain) if c != "file_name"
+    ]
+    header: List[str] = list(_IDENTITY_COLUMNS) + field_columns
+    rows: List[Dict[str, str]] = []
+    for row in plain:
+        out: Dict[str, str] = {"batch_id": "", "task_id": task_id, "file_name": file_name}
         for col in field_columns:
             value = row.get(col, "")
             out[col] = "" if value is None else str(value)
@@ -217,6 +275,47 @@ def export_batch_to_sheets(
     return summary
 
 
+def export_task_to_sheets(
+    task_id: str,
+    *,
+    file_name: str,
+    task_result: Optional[Dict[str, Any]],
+    credentials_file: str,
+    spreadsheet_id: str,
+    worksheet_name: str = DEFAULT_WORKSHEET,
+    client_builder: Optional[ClientBuilder] = None,
+) -> Dict[str, Any]:
+    """Upsert one task's mapping-result rows into the target worksheet (W3).
+
+    Single-task form of ``export_batch_to_sheets``: same row mapping and
+    ``task_id``-scoped idempotent upsert, no batch.completed closure involved.
+    Credentials travel by parameter only and are never logged / returned /
+    embedded in errors. A task without mapping rows is a no-op (``skipped``).
+    """
+    if not str(credentials_file or "").strip():
+        raise RuntimeError("sheets export failed: no service-account credentials configured")
+    if not str(spreadsheet_id or "").strip():
+        raise RuntimeError("sheets export failed: no target spreadsheet configured")
+
+    header, rows = build_task_sheets_rows(task_id, file_name, task_result)
+    if not header:
+        return {
+            "task_id": task_id,
+            "worksheet": worksheet_name,
+            "appended": 0,
+            "replaced_tasks": 0,
+            "skipped": "no mapping rows",
+        }
+
+    builder: ClientBuilder = client_builder or _build_client
+    client = _open_client(builder, credentials_file)
+    spreadsheet = client.open_by_key(spreadsheet_id)
+    worksheet, created = _ensure_worksheet(spreadsheet, worksheet_name, header)
+    summary = _upsert_rows(worksheet, header, rows)
+    summary.update({"worksheet": worksheet_name, "created_worksheet": created, "task_id": task_id})
+    return summary
+
+
 def _build_client(credentials_file: str) -> Any:
     """Lazily import gspread and build the service-account client with an
     explicit per-call timeout (real path; tests monkeypatch this seam — no
@@ -226,3 +325,56 @@ def _build_client(credentials_file: str) -> Any:
     client = gspread.service_account(filename=credentials_file)
     client.http_client.set_timeout(_GSPREAD_REQUEST_TIMEOUT_SECONDS)
     return client
+
+
+class SheetsNotConfiguredError(RuntimeError):
+    """Missing credentials or target spreadsheet → HTTP 409 not-configured."""
+
+
+def push_task_to_sheets_summary(
+    task_id: str,
+    *,
+    file_name: str,
+    task_result: Optional[Dict[str, Any]],
+    payload: Optional[Dict[str, Any]] = None,
+    credentials_file: Optional[str] = None,
+    default_spreadsheet_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """HTTP-ready single-task Sheets push summary (P-KIE-P4 W3).
+
+    Validates credentials / target spreadsheet (``SheetsNotConfiguredError`` →
+    409; export failures stay ``RuntimeError`` → 502) and returns the JSON body
+    with ``spreadsheet_url`` derived from the id (never credential material).
+    """
+    credentials = str(credentials_file or "").strip()
+    if not credentials:
+        raise SheetsNotConfiguredError(
+            "Sheets export not configured: missing GOOGLE_SERVICE_ACCOUNT_FILE credentials"
+        )
+    body = payload if isinstance(payload, dict) else {}
+    spreadsheet_id = str(
+        body.get("spreadsheet_id") or default_spreadsheet_id or ""
+    ).strip()
+    if not spreadsheet_id:
+        raise SheetsNotConfiguredError(
+            "Sheets export not configured: no target spreadsheet "
+            "(set GOOGLE_SHEETS_SPREADSHEET_ID or pass spreadsheet_id)"
+        )
+    worksheet_name = str(body.get("worksheet") or "").strip() or DEFAULT_WORKSHEET
+    summary = export_task_to_sheets(
+        task_id,
+        file_name=file_name,
+        task_result=task_result,
+        credentials_file=credentials,
+        spreadsheet_id=spreadsheet_id,
+        worksheet_name=worksheet_name,
+    )
+    return {
+        "task_id": task_id,
+        "spreadsheet_id": spreadsheet_id,
+        "spreadsheet_url": f"https://docs.google.com/spreadsheets/d/{spreadsheet_id}",
+        "worksheet": summary.get("worksheet", worksheet_name),
+        "appended": summary.get("appended", 0),
+        "replaced_tasks": summary.get("replaced_tasks", 0),
+        "skipped": summary.get("skipped"),
+    }

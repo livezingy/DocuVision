@@ -20,21 +20,21 @@
 | G8 | `M4_pro_hitl_review.gif` | HITL Reviews edit → Save → Approve | **Retired** (2026-12-27, stills strategy) |
 | G9 | `M5_pro_pdf_tools_merge.gif` | PDF Tools merge | **Retired** (optional, never recorded) |
 | — | `PDF Parsing Document AI.gif` | unreferenced legacy asset | In repo, not linked (reference candidate; do not link without a quality pass) |
-| — | `docuvision-ui.png` | hero screenshot | **In repo** (README hero slot until S1 lands) |
+| — | `docuvision-ui.png` | former hero screenshot | **In repo**, no longer linked (replaced by S1) |
 
 ### Stills plan (active — replaces GIF plan)
 
 | ID | Target slot in README | Source | Status |
 |----|------------------------|--------|--------|
-| S1 | Hero (cover: original vs extracted, A/B) | gallery fig. 1 (`gallery_ready/`) | **Pending shoot** (backfill PR-2) |
-| S2 | Proof & verification — VALIDATION all-green | gallery fig. 2 | **Pending shoot** (PR-2) |
-| S3 | Proof & verification — Review List modal | gallery fig. 9 | **Pending shoot** (PR-2) |
-| S4 | Proof & verification — Proof Pack download | gallery fig. 10 | **Pending shoot** (PR-2) |
-| S5 | Proof & verification — Sheets landing | gallery fig. 11 | **Pending shoot** (PR-2; requires Sheets credentials) |
+| S1 | Hero (cover: original vs extracted, A/B) | gallery fig. 1 (`gallery_ready/`) | **In repo** — `docuvision-cover-ab.png` (2026-12-27) |
+| S2 | Proof & verification — VALIDATION all-green | gallery fig. 2 | **In repo** — `docuvision-validation-green.png` (2026-12-27) |
+| S3 | Proof & verification — Review List modal | gallery fig. 9 | **In repo** — `docuvision-review-list.png` (2026-12-27) |
+| S4 | Proof & verification — Proof Pack download | gallery fig. 10 | **In repo** — `docuvision-proof-pack.png` (2026-12-27) |
+| S5 | Proof & verification — Sheets landing | gallery fig. 11 | **Pending** (on hold until the Sheets push works for KIE results; README slot stays commented) |
 
 Still spec: source export 2000×1500 (4:3), ≤4000px, <10 MB; README references committed files only.
 
-Also in repo: `docuvision-ui.png` — hero screenshot for the root README.
+Also in repo: `docuvision-ui.png` — former hero screenshot for the root README (unlinked since S1 landed; kept as a fallback).
 
 Do **not** record: Settings (disabled), searchable PDF API (`501`).
 

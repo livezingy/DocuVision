@@ -10,9 +10,7 @@ DocuVision is an intelligent document processing stack built on [PaddleX](https:
 
 ## UI overview
 
-<!-- HERO_SLOT: replace with gallery cover still (original vs extracted, A/B) in media backfill PR -->
-
-![DocuVision UI](docs/architecture/media/docuvision-ui.png)
+![DocuVision — original invoice (left) next to the extracted and validated result (right)](docs/architecture/media/docuvision-cover-ab.png)
 
 The web UI is a static single-page app under `frontend/` (no Node build). Layout matches `frontend/index.html` and `frontend/README_FRONTEND.md`.
 
@@ -39,7 +37,7 @@ The web UI is a static single-page app under `frontend/` (no Node build). Layout
 
 ![DocuVision process invoice](docs/architecture/media/DocVision_Invoice.gif)
 
-**KIE enhanced results — validation, exception review, proof pack, Sheets landing**: high-resolution stills are scheduled in the [media plan](docs/architecture/media/README.md) (gallery backfill; will land here when recorded). Legacy GIF slots (table mapping / batch / HITL) are retired — see the media plan for history.
+**KIE enhanced results — validation, exception review, proof pack**: high-resolution stills are shown under [Proof & verification](#proof--verification) below (the Sheets landing still is pending). Recording specs: [media plan](docs/architecture/media/README.md). Legacy GIF slots (table mapping / batch / HITL) are retired — see the media plan for history.
 
 ---
 
@@ -62,15 +60,15 @@ Built for teams who must **show their work** — not just trust a black box:
 
 - **VALIDATION panel** — every extraction runs deterministic conservation checks (sums, tax, item counts) and reports pass/fail per rule inline. Field-level **presence states** (`present` / `not present`) are explicit — no silent guessing.
 - **Review List** — flagged checks surface in one click: an exception-first modal routes you straight to the failing rule.
-  <!-- S3_SLOT: Review List modal still (gallery fig. 9) -->
+  ![Review List modal with one failing check](docs/architecture/media/docuvision-review-list.png)
 - **Export Proof Pack** — one click downloads an auditable evidence zip: annotated PDF, original image, HTML report, JSON report, manifest.
-  <!-- S4_SLOT: Proof Pack download still (gallery fig. 10) -->
+  ![Proof Pack download confirmation](docs/architecture/media/docuvision-proof-pack.png)
 - **Push to Google Sheets** — idempotent write to a sheet you own (one grant, revocable anytime); credentials never touch the repo, logs, or API responses.
-  <!-- S5_SLOT: Sheets landing still (gallery fig. 11) -->
+  <!-- S5_SLOT: Sheets landing still (gallery fig. 11) — pending -->
 
-<!-- S2_SLOT: VALIDATION all-green still (gallery fig. 2) -->
+![VALIDATION panel with all conservation checks passing](docs/architecture/media/docuvision-validation-green.png)
 
-> Stills land with the media backfill PR (slots above are placeholder comments); recording specs: [media plan](docs/architecture/media/README.md).
+> Stills S1–S4 landed from the 2026-12-27 gallery shoot (2000×1500 PNG). The Sheets landing still (S5) is pending. Recording specs: [media plan](docs/architecture/media/README.md).
 
 ---
 

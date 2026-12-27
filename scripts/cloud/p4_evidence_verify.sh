@@ -14,6 +14,9 @@
 #   bash p4_evidence_verify.sh                       # 契约单测 + proofpack live（需后端）
 #   RUN_SHEETS=1 GOOGLE_CRED=/path/sa.json GOOGLE_SHEET_ID=<id> bash p4_evidence_verify.sh
 #                                                    # 追加 W3 Sheets 真写入（幂等两跑）
+#   RUN_KIE_SHEETS=1 GOOGLE_CRED=/path/sa.json GOOGLE_SHEET_ID=<id> bash p4_evidence_verify.sh
+#                                                    # 追加 P-061 KIE 行腿：invoice + receipt 真链推送 x2，
+#                                                    # 回读 KIE_<DocType>（AC1-AC4/AC8）+ 回传两份完整 result.json
 #   RUN_SHEETS_409=1 bash p4_evidence_verify.sh      # 未配置 409 腿（后端须无凭据重启）
 #   MAKE_PERTURBED=1 bash p4_evidence_verify.sh      # 生成合成 perturbed 收据 PNG（UI-EN-04 手工用）
 #   RUN_PROOFPACK=0 bash p4_evidence_verify.sh       # 只跑契约单测（无需 GPU/后端）
@@ -35,6 +38,8 @@
 #   p4_proofpack_check.txt / p4_manifest.json / p4_report.html（RUN_PROOFPACK=1）
 #   p4_result_mapping.json / p4_sheets_push1.json / p4_sheets_push2.json / p4_sheets_check.txt（RUN_SHEETS=1）
 #   p4_sheets_409.txt（RUN_SHEETS_409=1）/ p4_perturbed_receipt.png + readme（MAKE_PERTURBED=1）
+#   p4_kie_sheets_check.txt / p4_kie_sheets_push{1,2}_{invoice,receipt}.json /
+#   p4_result_kie_{invoice,receipt}.json（RUN_KIE_SHEETS=1，P-061：完整 result.json = 本地回放夹具真源）
 #   p4_ui_manual_checklist.md（始终生成：UI trial 手工核对清单）
 # =============================================================================
 set -uo pipefail
@@ -62,6 +67,9 @@ SAMPLE_DOC_TYPE="${SAMPLE_DOC_TYPE:-receipt}"
 SAMPLE_MAPPING="${SAMPLE_MAPPING:-test_data/testfiles/invoices/invoice_line_items_sample.pdf}"
 MAPPING_DOC_TYPE="${MAPPING_DOC_TYPE:-invoice}"
 TABLE_TEMPLATE="${TABLE_TEMPLATE:-invoice_line_items}"
+RUN_KIE_SHEETS="${RUN_KIE_SHEETS:-0}"         # 1 = P-061 live: KIE invoice+receipt -> KIE_<DocType> x2 (needs cred + GPU KIE)
+KIE_INVOICE_SAMPLE="${KIE_INVOICE_SAMPLE:-test_data/testfiles/invoices/sample-invoice.png}"
+KIE_RECEIPT_SAMPLE="${KIE_RECEIPT_SAMPLE:-test_data/testfiles/receipts/receipt_sample_01.jpg}"
 WORKSHEET="${WORKSHEET:-}"                    # empty = MappedRows-p4-e2e-<ts> (isolated worksheet)
 POLL_SEC="${POLL_SEC:-1800}"                  # analyze completion polling window (seconds)
 POLL_INTERVAL="${POLL_INTERVAL:-5}"
@@ -71,14 +79,16 @@ log() { echo "[p4] $*"; }
 die() { echo "[p4][FATAL] $*" >&2; exit 2; }
 
 # ---- Verdict: single bash-only source of truth (shared with --self-test) -----
-# Args: rc_file missing proofpack_state sheets_state sheets409_state
+# Args: rc_file missing proofpack_state sheets_state sheets409_state [kiesheets_state]
 #   states: OK | UNRUN | FAIL
 # Criteria fixed in advance:
 #   EVIDENCE_READY = all steps rc==0 AND no required evidence missing
 #     AND proofpack OK-or-UNRUN AND sheets OK-or-UNRUN AND sheets409 OK-or-UNRUN
+#     AND kiesheets OK-or-UNRUN (P-061 leg; UNRUN when not enabled)
 #   BLOCKED(7) = any rc!=0 / missing evidence / any enabled leg FAIL
 judge_verdict() {
   local rc_file="$1" missing="$2" proofpack_state="$3" sheets_state="$4" sheets409_state="$5"
+  local kiesheets_state="${6:-UNRUN}"
   local fails=0 reason="" verdict="EVIDENCE_READY" step side rc
   while IFS=$'\t' read -r step side rc; do
     [ -z "${step:-}" ] && continue
@@ -91,8 +101,9 @@ judge_verdict() {
   [ "$proofpack_state" = "FAIL" ] && { verdict="BLOCKED(7)"; reason="${reason} PROOFPACK_FAIL"; }
   [ "$sheets_state" = "FAIL" ] && { verdict="BLOCKED(7)"; reason="${reason} SHEETS_FAIL"; }
   [ "$sheets409_state" = "FAIL" ] && { verdict="BLOCKED(7)"; reason="${reason} SHEETS409_FAIL"; }
+  [ "$kiesheets_state" = "FAIL" ] && { verdict="BLOCKED(7)"; reason="${reason} KIESHEETS_FAIL"; }
   if [ -z "$reason" ]; then
-    reason="contract green; proofpack=${proofpack_state} sheets=${sheets_state} sheets409=${sheets409_state} (UNRUN = 环境/凭据未备，如实申报，非本脚本强行通过)"
+    reason="contract green; proofpack=${proofpack_state} sheets=${sheets_state} sheets409=${sheets409_state} kiesheets=${kiesheets_state} (UNRUN = 环境/凭据未备，如实申报，非本脚本强行通过)"
   fi
   echo "VERDICT=${verdict}"
   echo "REASON=${reason# }"
@@ -103,7 +114,7 @@ SELF_TEST=0
 for arg in "$@"; do
   case "$arg" in
     --self-test) SELF_TEST=1 ;;
-    -h|--help) sed -n '2,44p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,49p' "$0"; exit 0 ;;
     *) die "unknown arg: $arg (only --self-test / --help)" ;;
   esac
 done
@@ -114,7 +125,7 @@ if [ "$SELF_TEST" = "1" ]; then
   assert_verdict() {
     total=$((total + 1))
     printf '%b' "$3" > "$TMP/rc.tsv"
-    out="$(judge_verdict "$TMP/rc.tsv" "$4" "$5" "$6" "$7")"
+    out="$(judge_verdict "$TMP/rc.tsv" "$4" "$5" "$6" "$7" "${8:-UNRUN}")"
     if printf '%s' "$out" | grep -qF "$1" && printf '%s' "$out" | grep -qF "$2"; then
       ok=$((ok + 1))
     else
@@ -124,11 +135,13 @@ if [ "$SELF_TEST" = "1" ]; then
   assert_verdict "EVIDENCE_READY" "proofpack=UNRUN" "" 0 UNRUN UNRUN UNRUN
   assert_verdict "EVIDENCE_READY" "sheets=OK" "" 0 OK OK UNRUN
   assert_verdict "EVIDENCE_READY" "sheets409=OK" "" 0 UNRUN UNRUN OK
+  assert_verdict "EVIDENCE_READY" "kiesheets=OK" "" 0 UNRUN UNRUN UNRUN OK
   assert_verdict "BLOCKED(7)" "rc1" "proofpack\tstdout\t1\n" 0 UNRUN UNRUN UNRUN
   assert_verdict "BLOCKED(7)" "MISSING_EVIDENCE" "" 2 UNRUN UNRUN UNRUN
   assert_verdict "BLOCKED(7)" "SHEETS_FAIL" "" 0 UNRUN FAIL UNRUN
   assert_verdict "BLOCKED(7)" "PROOFPACK_FAIL" "" 0 FAIL UNRUN UNRUN
   assert_verdict "BLOCKED(7)" "SHEETS409_FAIL" "" 0 UNRUN UNRUN FAIL
+  assert_verdict "BLOCKED(7)" "KIESHEETS_FAIL" "" 0 UNRUN UNRUN UNRUN FAIL
   echo "[p4][SELFTEST] ${ok}/${total} passed"
   [ "$ok" -eq "$total" ] || exit 1
   exit 0
@@ -206,7 +219,8 @@ cat > "$PROBE" <<'PYEOF'
 #!/usr/bin/env python3
 """P-KIE-P4 Cloud probe. Self-contained; generated by p4_evidence_verify.sh.
 
-Subcommands: env | proofpack | sheets | sheets409 | perturbed
+Subcommands: env | proofpack | sheets | kiesheets | sheets409 | perturbed
+(kiesheets = P-061 KIE rows: invoice + receipt real-chain push, AC1-AC4 + AC8 readings)
 All output is ASCII text. Readings are evidence; verdict belongs to agentD / Ying.
 Auth: X-API-Key header only (backend/app/core/trial_auth.py); Authorization/Bearer
 is NOT accepted by this backend.
@@ -535,6 +549,133 @@ def cmd_sheets():
     return 0
 
 
+def _kie_expected_cols(doc_type):
+    """P-061 AC2 'no hardcoding' on the Cloud side too: read the scalar-column
+    count straight from the repo's KIE config (items / output_format dropped)."""
+    try:
+        import yaml
+        cfg = os.path.join(REPO, "backend", "app", "services", "kie", "kie_configs", "%s.yaml" % doc_type)
+        with open(cfg, "r", encoding="utf-8") as f:
+            schema = (yaml.safe_load(f) or {}).get("schema") or {}
+        return len([k for k in schema if k not in ("items", "output_format")])
+    except Exception as e:
+        return -1
+
+
+def cmd_kiesheets():
+    """P-061 live: KIE analyze (invoice + receipt) -> sheets-push x2 (no explicit
+    worksheet -> KIE_<DocType>) -> read the real tabs back. Carries the full
+    *_result.json per sample back as the local replay fixtures (pack §2.4)."""
+    cred = os.environ.get("P4_GOOGLE_CRED", "")
+    sheet_id = os.environ.get("P4_GOOGLE_SHEET_ID", "")
+    samples = [
+        ("invoice", os.environ.get("P4_KIE_INVOICE_SAMPLE", "test_data/testfiles/invoices/sample-invoice.png")),
+        ("receipt", os.environ.get("P4_KIE_RECEIPT_SAMPLE", "test_data/testfiles/receipts/receipt_sample_01.jpg")),
+    ]
+    lines = ["P-061 KIE sheets-push live evidence (AC1-AC4 + AC8; idempotent x2 per sample)"]
+    if not cred or not os.path.isfile(cred):
+        lines.append("UNRUN: P4_GOOGLE_CRED missing")
+        _w("p4_kie_sheets_check.txt", lines)
+        print("KIESHEETS=UNRUN")
+        return 0
+    if not sheet_id:
+        lines.append("UNRUN: P4_GOOGLE_SHEET_ID missing")
+        _w("p4_kie_sheets_check.txt", lines)
+        print("KIESHEETS=UNRUN")
+        return 0
+    if not _backend_up(lines):
+        lines.append("KIESHEETS=UNRUN (backend not reachable)")
+        _w("p4_kie_sheets_check.txt", lines)
+        print("KIESHEETS=UNRUN")
+        return 0
+    payload = json.dumps({"spreadsheet_id": sheet_id}).encode("utf-8")
+    url = _base() + "/api/v1/tasks/%s/sheets-push"
+    readings = {}
+    for doc_type, sample_rel in samples:
+        lines.append("[%s] sample=%s" % (doc_type, sample_rel))
+        task_id, result = _analyze(sample_rel, {
+            "enable_layout": "1", "enable_table": "1", "enable_kie": "1", "document_type": doc_type,
+        }, lines)
+        if result is None:
+            lines.append("[%s] KIESHEETS=FAIL (analyze did not complete)" % doc_type)
+            readings[doc_type] = False
+            continue
+        with open(os.path.join(OUT, "p4_result_kie_%s.json" % doc_type), "w", encoding="utf-8") as f:
+            json.dump(result, f, ensure_ascii=False, indent=1)  # full result.json = local replay fixture
+        fields = result.get("kie_fields") if isinstance(result, dict) else None
+        meta = result.get("kie_meta") if isinstance(result.get("kie_meta"), dict) else {}
+        lines.append("[%s] kie_fields=%d resolved_document_type=%s" % (
+            doc_type, len(fields) if isinstance(fields, dict) else 0, meta.get("resolved_document_type")))
+        bodies = []
+        for run_no in (1, 2):
+            status, raw, _ = _req(url % task_id, method="POST", headers=_auth_headers(json_ct=True),
+                                  data=payload, timeout=180)
+            body = raw.decode("utf-8", "replace")
+            with open(os.path.join(OUT, "p4_kie_sheets_push%d_%s.json" % (run_no, doc_type)), "w",
+                      encoding="utf-8") as f:
+                f.write("http=%s\n%s\n" % (status, body))
+            lines.append("[%s] push%d_http=%s body=%s" % (doc_type, run_no, status, body[:300]))
+            if status != 200:
+                lines.append("[%s] KIESHEETS=FAIL (push%d http %s)" % (doc_type, run_no, status))
+                break
+            try:
+                bodies.append(json.loads(body))
+            except Exception:
+                bodies.append({})
+        if len(bodies) < 2:
+            readings[doc_type] = False
+            continue
+        b1, b2 = bodies
+        tab = "KIE_" + doc_type[:1].upper() + doc_type[1:]
+        ws_list = b1.get("worksheets") if isinstance(b1.get("worksheets"), list) else []
+        ac1 = any(isinstance(w, dict) and w.get("worksheet") == tab and int(w.get("appended") or 0) >= 1
+                  for w in ws_list)
+        ok = b1.get("skipped") is None and b2.get("skipped") is None
+        try:
+            import gspread
+            sh = gspread.service_account(filename=cred).open_by_key(sheet_id)
+            ws = sh.worksheet(tab)
+            vals = ws.get_all_values()
+            header = vals[0] if vals else []
+            rows2 = len(vals) - 1
+            dict_cells = sum(1 for r in vals[1:] for c in r if c.strip().startswith(("{", "[")))
+            try:
+                li_rows = len(sh.worksheet("LineItems").get_all_values()) - 1
+            except Exception:
+                li_rows = 0  # no LineItems tab = document carried no line items
+            status, _, _ = _req(url % task_id, method="POST", headers=_auth_headers(json_ct=True),
+                                data=payload, timeout=180)
+            rows3 = len(ws.get_all_values()) - 1
+            expected = _kie_expected_cols(doc_type)
+            ac1 = ac1 and rows2 >= 1
+            ac2 = expected > 0 and len(header) == 2 + expected and header[:2] == ["task_id", "file_name"]
+            ac3 = ok and int(b2.get("replaced_tasks") or 0) >= 1 and rows2 >= 1 and rows3 == rows2 and status == 200
+            ac8 = dict_cells == 0
+            lines.append("[%s] AC1 %s: KIE_%s rows=%d (push1 worksheets=%s)" % (
+                doc_type, "PASS" if ac1 else "FAIL", doc_type.capitalize(), rows2, json.dumps(ws_list)))
+            lines.append("[%s] AC2 %s: header cols=%d, schema scalar cols=%d (+2 identity)" % (
+                doc_type, "PASS" if ac2 else "FAIL", len(header), expected))
+            lines.append("[%s] AC3 %s: push2 replaced_tasks=%s, rows push2=%d push3=%d" % (
+                doc_type, "PASS" if ac3 else "FAIL", b2.get("replaced_tasks"), rows2, rows3))
+            lines.append("[%s] AC8 %s: dict-literal cells=%d, LineItems rows=%d" % (
+                doc_type, "PASS" if ac8 else "FAIL", dict_cells, li_rows))
+            ok = ac1 and ac2 and ac3 and ac8
+        except Exception as e:
+            lines.append("[%s] sheet read-back ERR %s: %s" % (doc_type, type(e).__name__, str(e)[:160]))
+            ok = False
+        leaks = _cred_scan(json.dumps(b1), json.dumps(b2))
+        lines.append("[%s] cred_leak=%s" % (doc_type, ",".join(leaks) if leaks else "false"))
+        readings[doc_type] = ok and not leaks
+    lines.append("AC4 %s: receipt leg %s" % (
+        "PASS" if readings.get("receipt") else "FAIL",
+        ">=1 row in KIE_Receipt" if readings.get("receipt") else "did not prove >=1 row in KIE_Receipt"))
+    ok_all = all(readings.get(d) for d, _ in samples)
+    lines.append("KIESHEETS=OK" if ok_all else "KIESHEETS=FAIL")
+    _w("p4_kie_sheets_check.txt", lines)
+    print("KIESHEETS=%s" % ("OK" if ok_all else "FAIL"))
+    return 0
+
+
 def cmd_sheets409():
     """Unconfigured 409 leg: backend must be running WITHOUT credentials/spreadsheet env."""
     lines = ["P-KIE-P4 W3 unconfigured-leg evidence (expect 409 not-configured)"]
@@ -597,7 +738,7 @@ def cmd_perturbed():
     return 0
 
 
-DISPATCH = {"env": cmd_env, "proofpack": cmd_proofpack, "sheets": cmd_sheets,
+DISPATCH = {"env": cmd_env, "proofpack": cmd_proofpack, "sheets": cmd_sheets, "kiesheets": cmd_kiesheets,
             "sheets409": cmd_sheets409, "perturbed": cmd_perturbed}
 if CMD not in DISPATCH:
     print("UNKNOWN_CMD=%s" % CMD, file=sys.stderr)
@@ -688,6 +829,28 @@ else
   record sheets409 skipped 0
 fi
 
+# ---- 8b) P-061 KIE sheets live (conditional: Google cred + GPU KIE) ------------
+KIESHEETS_STATE="UNRUN"
+if [ "$RUN_KIE_SHEETS" = "1" ]; then
+  log "=== 8b P-061 KIE sheets live (invoice + receipt real chain; requires Google cred + KIE) ==="
+  P4_BASE_URL="$BACKEND_URL" P4_API_KEY="$API_KEY" \
+    P4_GOOGLE_CRED="$GOOGLE_CRED" P4_GOOGLE_SHEET_ID="$GOOGLE_SHEET_ID" \
+    P4_KIE_INVOICE_SAMPLE="$KIE_INVOICE_SAMPLE" P4_KIE_RECEIPT_SAMPLE="$KIE_RECEIPT_SAMPLE" \
+    P4_POLL_SEC="$POLL_SEC" P4_POLL_INTERVAL="$POLL_INTERVAL" \
+    "$PY" "$PROBE" kiesheets "$OUT_DIR" "$REPO_DIR" > "$OUT_DIR/${PREFIX}_kie_sheets.log" 2>&1
+  record kiesheets stdout $?
+  if grep -q "KIESHEETS=OK" "$OUT_DIR/${PREFIX}_kie_sheets_check.txt" 2>/dev/null; then
+    KIESHEETS_STATE="OK"
+  elif grep -q "KIESHEETS=FAIL" "$OUT_DIR/${PREFIX}_kie_sheets_check.txt" 2>/dev/null; then
+    KIESHEETS_STATE="FAIL"
+  fi
+  log "kiesheets_state=$KIESHEETS_STATE"
+else
+  echo "# P-061 KIE sheets live skipped (RUN_KIE_SHEETS=0; 需 GOOGLE_CRED + GOOGLE_SHEET_ID + GPU KIE)" \
+    > "$OUT_DIR/${PREFIX}_kie_sheets_check.txt"
+  record kiesheets skipped 0
+fi
+
 # ---- 9) synthetic perturbed receipt (optional, manual UI use) -----------------
 if [ "$MAKE_PERTURBED" = "1" ]; then
   log "=== 9 synthetic perturbed receipt (manual UI-EN-04 fixture) ==="
@@ -713,7 +876,9 @@ CHECKLIST="$OUT_DIR/${PREFIX}_ui_manual_checklist.md"
     "05 Export Proof Pack 点击下载 <doc_type>_<task_id>_proofpack.zip + toast 'Proof Pack downloaded'" \
     "06 Push to Google Sheets 成功 toast 'Pushed N row(s) to Google Sheets'（已配置后端）" \
     "07 Push to Google Sheets 失败 toast 含 'not configured' 且不自动重试（未配置后端，与 RUN_SHEETS_409=1 同轮）" \
-    "08 非增强 layout 结果页三按钮不出现、无 console 报错（invoice_sample_01.pdf，KIE 关）"; do
+    "08 非增强 layout 结果页三按钮不出现、无 console 报错（invoice_sample_01.pdf，KIE 关）" \
+    "09 P-061：KIE 任务推送后绿色 toast 'Pushed N rows to Google Sheets'，表格出现 KIE_<DocType> 页签（有明细时另有 LineItems）" \
+    "10 P-061：无可写行任务（如 layout-only 任务）推送显示琥珀色 'No rows pushed: <reason>'，无绿色成功 toast（AC5）"; do
     echo "- [ ] $item"
   done
   echo
@@ -723,15 +888,22 @@ CHECKLIST="$OUT_DIR/${PREFIX}_ui_manual_checklist.md"
 # ---- 11) judge + summary + verdict draft + return manifest + tar -------------
 log "=== 11 judge + artifacts ==="
 REQUIRED=("${PREFIX}_env.txt" "${PREFIX}_rc.tsv" "${PREFIX}_ui_manual_checklist.md"
-          "${PREFIX}_proofpack_check.txt" "${PREFIX}_sheets_check.txt" "${PREFIX}_sheets_409.txt")
+          "${PREFIX}_proofpack_check.txt" "${PREFIX}_sheets_check.txt" "${PREFIX}_sheets_409.txt"
+          "${PREFIX}_kie_sheets_check.txt")
 MISSING=0
 for f in "${REQUIRED[@]}"; do
   [ -s "$OUT_DIR/$f" ] || { MISSING=$((MISSING + 1)); log "WARN: missing evidence $f"; }
 done
 [ "$RUN_PROOFPACK" = "1" ] && [ ! -s "$OUT_DIR/${PREFIX}_proofpack.zip" ] && MISSING=$((MISSING + 1))
 [ "$RUN_SHEETS" = "1" ] && [ ! -s "$OUT_DIR/${PREFIX}_sheets_push2.json" ] && MISSING=$((MISSING + 1))
+if [ "$RUN_KIE_SHEETS" = "1" ]; then
+  for f in "${PREFIX}_result_kie_invoice.json" "${PREFIX}_result_kie_receipt.json" \
+           "${PREFIX}_kie_sheets_push2_invoice.json" "${PREFIX}_kie_sheets_push2_receipt.json"; do
+    [ -s "$OUT_DIR/$f" ] || { MISSING=$((MISSING + 1)); log "WARN: missing evidence $f"; }
+  done
+fi
 
-JUDGE_OUT="$(judge_verdict "$RC_FILE" "$MISSING" "$PROOFPACK_STATE" "$SHEETS_STATE" "$SHEETS409_STATE")"
+JUDGE_OUT="$(judge_verdict "$RC_FILE" "$MISSING" "$PROOFPACK_STATE" "$SHEETS_STATE" "$SHEETS409_STATE" "$KIESHEETS_STATE")"
 VERDICT="$(printf '%s\n' "$JUDGE_OUT" | sed -n 's/^VERDICT=//p')"
 REASON="$(printf '%s\n' "$JUDGE_OUT" | sed -n 's/^REASON=//p')"
 
@@ -747,6 +919,7 @@ SUMMARY="$OUT_DIR/${PREFIX}_summary.txt"
   echo "--- proofpack ---"; cat "$OUT_DIR/${PREFIX}_proofpack_check.txt" 2>/dev/null || true
   echo "--- sheets ---"; cat "$OUT_DIR/${PREFIX}_sheets_check.txt" 2>/dev/null || true
   echo "--- sheets409 ---"; cat "$OUT_DIR/${PREFIX}_sheets_409.txt" 2>/dev/null || true
+  echo "--- kie_sheets (P-061) ---"; cat "$OUT_DIR/${PREFIX}_kie_sheets_check.txt" 2>/dev/null || true
   echo "--- rc (step/side/rc) ---"; cat "$RC_FILE"
   echo "--- judge (does NOT replace agentD review / Ying verdict) ---"
   printf '%s\n' "$JUDGE_OUT"
@@ -777,6 +950,11 @@ DRAFT="$OUT_DIR/${PREFIX}_verdict_draft.md"
   echo "- [ ] sheets409_state=$SHEETS409_STATE（需无凭据后端重启后单独跑 RUN_SHEETS_409=1）"
   echo '```'; cat "$OUT_DIR/${PREFIX}_sheets_409.txt" 2>/dev/null || echo "(missing)"; echo '```'
   echo
+  echo "## 4b P-061 KIE sheets live（AC1-AC4 / AC8；KIE_Invoice + KIE_Receipt 真链推送）"
+  echo "- [ ] kiesheets_state=$KIESHEETS_STATE（UNRUN = 凭据/GPU KIE 未备，见 ${PREFIX}_kie_sheets_check.txt）"
+  echo "- [ ] 回传两份完整 result.json 作本地回放夹具：${PREFIX}_result_kie_invoice.json / ${PREFIX}_result_kie_receipt.json"
+  echo '```'; cat "$OUT_DIR/${PREFIX}_kie_sheets_check.txt" 2>/dev/null || echo "(missing)"; echo '```'
+  echo
   echo "## 5 UI trial（手工，见 ${PREFIX}_ui_manual_checklist.md）"
   echo "- [ ] UI-EN-04 弹层（flagged 分支；合成收据若未触发如实记 NOT-TRIGGERED）"
   echo "- [ ] UI-EN-05 proofpack 下载 toast + zip"
@@ -802,6 +980,8 @@ TARBALL="${PREFIX}_artifacts_${HEAD_NOW}_$(date +%Y%m%d_%H%M%S).tar.gz"
   echo "RUN_SHEETS=1 GOOGLE_CRED=/path/sa.json GOOGLE_SHEET_ID=<id> \\"
   echo "  bash p4_evidence_verify.sh                        # 追加 Sheets 幂等两跑"
   echo "RUN_SHEETS_409=1 bash p4_evidence_verify.sh         # 无凭据后端上补 409 腿"
+  echo "RUN_KIE_SHEETS=1 GOOGLE_CRED=/path/sa.json GOOGLE_SHEET_ID=<id> \\"
+  echo "  bash p4_evidence_verify.sh                        # P-061：KIE invoice+receipt 真链推送 + result.json 回传"
   echo "MAKE_PERTURBED=1 bash p4_evidence_verify.sh         # 生成合成 perturbed 收据（UI 手工用）"
   echo "bash p4_evidence_verify.sh --self-test              # 判定逻辑自测"
   echo '```'
@@ -816,6 +996,8 @@ TARBALL="${PREFIX}_artifacts_${HEAD_NOW}_$(date +%Y%m%d_%H%M%S).tar.gz"
   echo "| \`${PREFIX}_result_*.json\` | 原始任务 envelope | REQUIRED if present |"
   echo "| \`${PREFIX}_sheets_push1/2.json\` + \`${PREFIX}_sheets_check.txt\` | W3 幂等证据 | REQUIRED if present |"
   echo "| \`${PREFIX}_sheets_409.txt\` | 未配置腿证据 | REQUIRED if present |"
+  echo "| \`${PREFIX}_kie_sheets_check.txt\` + \`${PREFIX}_kie_sheets_push1/2_{invoice,receipt}.json\` | P-061 KIE 行证据（AC1-AC4/AC8 读数） | REQUIRED if RUN_KIE_SHEETS=1 |"
+  echo "| \`${PREFIX}_result_kie_{invoice,receipt}.json\` | 完整 result.json = 本地回放夹具真源（禁合成反推） | REQUIRED if RUN_KIE_SHEETS=1 |"
   echo "| \`${PREFIX}_ui_manual_checklist.md\` + 截图 8 张 | UI trial（截图在包外人工补） | REQUIRED |"
   echo "| \`${PREFIX}_perturbed_receipt.png\` | 合成夹具（synthetic=true） | if MAKE_PERTURBED=1 |"
   echo "| \`${PREFIX}_rc.tsv\` / \`${PREFIX}_probe.py\` / \`${PREFIX}_*.log\` | 可复现证据 | recommended |"
@@ -840,6 +1022,9 @@ for f in "${PREFIX}_contract.txt" "${PREFIX}_proofpack_check.txt" "${PREFIX}_pro
          "${PREFIX}_proofpack_headers.txt" "${PREFIX}_manifest.json" "${PREFIX}_report.html" \
          "${PREFIX}_result_mapping.json" "${PREFIX}_sheets_check.txt" \
          "${PREFIX}_sheets_push1.json" "${PREFIX}_sheets_push2.json" "${PREFIX}_sheets_409.txt" \
+         "${PREFIX}_kie_sheets_check.txt" "${PREFIX}_kie_sheets_push1_invoice.json" \
+         "${PREFIX}_kie_sheets_push2_invoice.json" "${PREFIX}_kie_sheets_push1_receipt.json" \
+         "${PREFIX}_kie_sheets_push2_receipt.json" "${PREFIX}_kie_sheets.log" \
          "${PREFIX}_perturbed_receipt.png" "${PREFIX}_perturbed_readme.txt" \
          "${PREFIX}_env.log" "${PREFIX}_proofpack.log" "${PREFIX}_sheets.log" \
          "${PREFIX}_sheets409.log" "${PREFIX}_perturbed.log"; do

@@ -3649,7 +3649,7 @@
     },
     "/api/v1/tasks/{task_id}/sheets-push": {
       "post": {
-        "description": "Push one task's mapping-result rows to Google Sheets (idempotent upsert).\n\nP-KIE-P4 W3: thin endpoint over ``export_task_to_sheets`` (single-task\nform; the batch.completed closure path is untouched). Missing credentials\nor target spreadsheet -> 409 with a clear not-configured message.",
+        "description": "Push one task's rows to Google Sheets (idempotent upsert per worksheet).\n\nP-KIE-P4 W3 + P-061: thin endpoint over ``export_task_to_sheets`` (single-task\nform; the batch.completed closure path is untouched). Mapping-result rows go to\nthe requested worksheet (default ``MappedRows``); the KIE result goes to\n``KIE_<doc_type>`` (+ ``LineItems``), base-schema reader injected here (services\nmay not import across domains, ``lint_services`` S1b). Missing credentials or target spreadsheet -> 409 not-configured.",
         "operationId": "push_task_to_sheets_api_v1_tasks__task_id__sheets_push_post",
         "parameters": [
           {

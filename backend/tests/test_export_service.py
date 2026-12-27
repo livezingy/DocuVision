@@ -397,3 +397,253 @@ class TestSameSourceSameValue:
         result = export_batch_per_order(batch, str(tmp_path))
         assert result["written"] == 0
         assert list(tmp_path.iterdir()) == []
+
+
+# --- P-061: single-task Sheets push — KIE_<doc_type> rows + LineItems ---
+
+
+class _SheetsWorksheet:
+    def __init__(self) -> None:
+        self.rows: List[List[str]] = []
+        self.calls: List[str] = []
+
+    def get_all_values(self):
+        return [list(r) for r in self.rows]
+
+    def update(self, values, range_name=None, **kwargs):
+        self.calls.append("update")
+        self.rows = [list(r) for r in values]
+
+    def append_rows(self, values, **kwargs):
+        self.calls.append("append_rows")
+        self.rows.extend([list(r) for r in values])
+
+    def delete_rows(self, start_index, end_index=None):
+        self.calls.append(f"delete_rows:{start_index}:{end_index}")
+        end = end_index if end_index is not None else start_index
+        del self.rows[start_index - 1 : end]
+
+
+class _SheetsSpreadsheet:
+    """gspread-like spreadsheet holding one worksheet per title."""
+
+    def __init__(self) -> None:
+        self.worksheets: Dict[str, _SheetsWorksheet] = {}
+        self.created: List[str] = []
+
+    def worksheet(self, title):
+        import gspread
+
+        if title not in self.worksheets:
+            raise gspread.WorksheetNotFound(title)
+        return self.worksheets[title]
+
+    def add_worksheet(self, title, rows, cols, index=None):
+        self.created.append(title)
+        self.worksheets[title] = _SheetsWorksheet()
+        return self.worksheets[title]
+
+
+_CRED = "C:/fake/p061-service-account.json"
+_SSID = "fake-p061-spreadsheet"
+_ITEMS = [
+    {"description": "Consulting", "quantity": "2", "unit_price": "60.00", "amount": "120.00"},
+    {"description": {"value": "Printing", "confidence": 0.9, "presence": "present"}, "quantity": "1", "amount": "5.50"},
+]
+
+
+def _kie_schema_loader():
+    # the exact callable the router injects (routers/tasks_content.py)
+    from app.services.kie.query_fields import load_base_schema
+
+    return load_base_schema
+
+
+def _kie_result(form: str = "presence") -> Dict[str, Any]:
+    """AC8 fixtures: 'presence' = model object form {value, confidence, presence};
+    'hitl' = bare strings after a human correction. kie_fields_v2 carries the
+    pre-correction value on purpose — the push must never read it."""
+    if form == "presence":
+        fields: Dict[str, Any] = {
+            "invoice_number": {"value": "INV-100", "confidence": 0.98, "presence": "present"},
+            "total": {"value": "125.50", "confidence": None, "presence": "uncertain"},
+            "currency": {"value": "USD", "confidence": 0.95, "presence": "present"},
+            "seller_name": {"value": "", "confidence": None, "presence": "not_present"},
+            "items": {"value": _ITEMS, "confidence": 0.9, "presence": "present"},
+            "nested_payload": {"value": {"inner": 1}, "confidence": 0.5, "presence": "present"},
+        }
+    else:
+        fields = {
+            "invoice_number": "INV-100",
+            "total": "125.50",
+            "currency": "USD",
+            "seller_name": "",
+            "items": list(_ITEMS),
+            "nested_payload": {"inner": 1},
+        }
+    return {
+        "kie_fields": fields,
+        "kie_fields_v2": {"invoice_number": {"value": "INV-STALE-V2", "confidence": 0.9, "presence": "present"}},
+        "kie_meta": {"resolved_document_type": "invoice", "stage": "completed"},
+    }
+
+
+def _push(result, spreadsheet, task_id="task-kie", loader="default", **kwargs):
+    from app.services.sheets_export_service import export_task_to_sheets
+
+    class _Client:
+        def open_by_key(self, key):
+            return spreadsheet
+
+    return export_task_to_sheets(
+        task_id,
+        file_name="invoice.png",
+        task_result=result,
+        credentials_file=_CRED,
+        spreadsheet_id=_SSID,
+        client_builder=lambda credentials_file: _Client(),
+        kie_schema_loader=_kie_schema_loader() if loader == "default" else loader,
+        **kwargs,
+    )
+
+
+def _assert_no_container_literals(worksheet: _SheetsWorksheet) -> None:
+    for row in worksheet.rows:
+        for cell in row:
+            assert not cell.startswith(("{", "[")), f"container literal in cell: {cell!r}"
+
+
+def test_p061_kie_field_columns_follow_base_schema_ac2() -> None:
+    """AC2 by construction: invoice 23 / receipt 14 scalar columns in schema order,
+    items + output_format dropped — read from the real YAML, nothing hardcoded."""
+    from app.services.sheets_export_service import kie_field_columns
+
+    assert kie_field_columns({"a": "x", "items": [], "output_format": {}, "b": "y"}) == ["a", "b"]
+    loader = _kie_schema_loader()
+    invoice_cols = kie_field_columns(loader("invoice"))
+    receipt_cols = kie_field_columns(loader("receipt"))
+    assert len(invoice_cols) == 23 and len(receipt_cols) == 14
+    assert "items" not in invoice_cols and "output_format" not in invoice_cols
+    assert invoice_cols[:3] == ["invoice_number", "invoice_date", "due_date"]
+    assert receipt_cols[0] == "receipt_number" and receipt_cols[-1] == "salesperson"
+
+
+def test_p061_unwrap_cell_value_dual_form() -> None:
+    from app.services.sheets_export_service import unwrap_cell_value
+
+    assert unwrap_cell_value({"value": "INV-100", "confidence": 0.98, "presence": "present"}) == "INV-100"
+    assert unwrap_cell_value("INV-100") == "INV-100"  # bare string (HITL correction) passes through
+    assert unwrap_cell_value(None) is None
+    assert unwrap_cell_value({"inner": 1}) == {"inner": 1}  # no "value" key -> untouched
+
+
+@pytest.mark.parametrize("form", ["presence", "hitl"])
+def test_p061_kie_rows_never_read_v2_and_never_str_dict(form: str) -> None:
+    """AC8: both fixtures produce clean cells — no container literal, v1 values only."""
+    spreadsheet = _SheetsSpreadsheet()
+    summary = _push(_kie_result(form), spreadsheet)
+    header = spreadsheet.worksheets["KIE_Invoice"].rows[0]
+    rows = spreadsheet.worksheets["KIE_Invoice"].rows[1:]
+    assert header[:2] == ["task_id", "file_name"] and len(header) == 2 + 23
+    assert len(rows) == 1
+    row = dict(zip(header, rows[0]))
+    assert row["task_id"] == "task-kie" and row["file_name"] == "invoice.png"
+    assert row["invoice_number"] == "INV-100" and row["total"] == "125.50" and row["currency"] == "USD"
+    assert row["seller_name"] == ""
+    written = {c for ws in spreadsheet.worksheets.values() for r in ws.rows for c in r}
+    assert "INV-STALE-V2" not in written  # kie_fields_v2 is never the row source
+    for ws in spreadsheet.worksheets.values():
+        _assert_no_container_literals(ws)
+    assert summary.get("skipped") is None and summary["worksheet"] == "KIE_Invoice"
+    assert summary["appended"] == 3  # 1 KIE row + 2 line items
+    assert [w["worksheet"] for w in summary["worksheets"]] == ["KIE_Invoice", "LineItems"]
+
+
+def test_p061_line_items_union_columns() -> None:
+    from app.services.sheets_export_service import LINE_ITEM_COLUMNS, build_line_item_rows
+
+    header, rows = build_line_item_rows("t", "invoice.png", "invoice", _kie_result("presence")["kie_fields"])
+    assert header == ["task_id", "file_name", "doc_type", "line_no"] + list(LINE_ITEM_COLUMNS)
+    assert len(LINE_ITEM_COLUMNS) == 9 and "total_price" in LINE_ITEM_COLUMNS
+    assert [r["line_no"] for r in rows] == ["1", "2"]
+    assert rows[0]["description"] == "Consulting" and rows[0]["amount"] == "120.00"
+    assert rows[1]["description"] == "Printing" and rows[1]["total_price"] == ""  # union col absent on invoice
+    assert build_line_item_rows("t", "invoice.png", "invoice", {"currency": "USD"}) == ([], [])
+
+
+def test_p061_kie_push_idempotent_rerun_ac3() -> None:
+    spreadsheet = _SheetsSpreadsheet()
+    first = _push(_kie_result(), spreadsheet)
+    assert first["replaced_tasks"] == 0 and spreadsheet.created == ["KIE_Invoice", "LineItems"]
+    second = _push(_kie_result(), spreadsheet)
+    assert second["replaced_tasks"] == 1 and second["appended"] == 3
+    assert len(spreadsheet.worksheets["KIE_Invoice"].rows) == 2  # header + exactly one row
+    assert len(spreadsheet.worksheets["LineItems"].rows) == 3  # header + 2 items, no duplicates
+    assert "MappedRows" not in spreadsheet.worksheets  # KIE rows never land in MappedRows
+
+
+def test_p061_receipt_routes_to_kie_receipt_ac4() -> None:
+    result = _kie_result("hitl")
+    result["kie_meta"]["resolved_document_type"] = "receipt"
+    result["kie_fields"]["receipt_number"] = "R-7"
+    spreadsheet = _SheetsSpreadsheet()
+    summary = _push(result, spreadsheet)
+    assert spreadsheet.created == ["KIE_Receipt", "LineItems"]
+    assert summary["worksheet"] == "KIE_Receipt"
+    header = spreadsheet.worksheets["KIE_Receipt"].rows[0]
+    assert len(header) == 2 + 14 and "receipt_number" in header
+    assert dict(zip(header, spreadsheet.worksheets["KIE_Receipt"].rows[1]))["receipt_number"] == "R-7"
+
+
+def test_p061_mapping_rows_and_kie_rows_never_share_a_worksheet() -> None:
+    result = _kie_result("hitl")
+    result["mapped_table_rows"] = [{"po_number": "PO-1", "line_total": "21.00"}]
+    spreadsheet = _SheetsSpreadsheet()
+    summary = _push(result, spreadsheet)
+    assert spreadsheet.created == ["MappedRows", "KIE_Invoice", "LineItems"]
+    assert spreadsheet.worksheets["MappedRows"].rows[0][:3] == ["batch_id", "task_id", "file_name"]
+    assert spreadsheet.worksheets["MappedRows"].rows[0][3:] == ["po_number", "line_total"]  # mapping face unchanged
+    assert summary["worksheet"] == "MappedRows" and summary["appended"] == 4
+
+
+def test_p061_skipped_reasons_raw_output_empty_and_no_kie() -> None:
+    def _never(_credentials):
+        raise AssertionError("client must not be built when nothing is writable")
+
+    from app.services.sheets_export_service import export_task_to_sheets
+
+    raw_only = {"kie_fields": {"raw_output": "some free text"}, "kie_meta": {"resolved_document_type": "invoice"}}
+    empty_kie = {"kie_fields": {}, "kie_meta": {"resolved_document_type": "invoice", "stage": "skipped_auto_doc_type"}}
+    no_doc_type = {"kie_fields": {"invoice_number": "INV-1"}, "kie_meta": {}}
+    for result, reason in [
+        (raw_only, "no mapping rows, no kie rows"),
+        (empty_kie, "no mapping rows, no kie rows"),
+        (no_doc_type, "no mapping rows, no kie rows"),
+        ({"view": {}}, "no mapping rows"),  # no KIE attempted -> legacy reason string unchanged
+    ]:
+        summary = export_task_to_sheets(
+            "t", file_name="x.png", task_result=result, credentials_file=_CRED, spreadsheet_id=_SSID,
+            client_builder=_never, kie_schema_loader=_kie_schema_loader(),
+        )
+        assert summary == {
+            "task_id": "t", "worksheet": "MappedRows", "appended": 0, "replaced_tasks": 0, "skipped": reason,
+        }
+
+
+def test_p061_kie_worksheet_foreign_header_fails_closed() -> None:
+    spreadsheet = _SheetsSpreadsheet()
+    stale = _SheetsWorksheet()
+    stale.rows = [["task_id", "file_name", "something_else"]]
+    spreadsheet.worksheets["KIE_Invoice"] = stale
+    with pytest.raises(RuntimeError, match="header mismatch"):
+        _push(_kie_result(), spreadsheet)
+    assert stale.rows == [["task_id", "file_name", "something_else"]]  # never clobbered
+
+
+def test_p061_without_schema_loader_kie_is_not_written() -> None:
+    """The loader is the router's injection: absent -> mapping rows only, KIE untouched."""
+    result = _kie_result("hitl")
+    result["mapped_table_rows"] = [{"po_number": "PO-1"}]
+    spreadsheet = _SheetsSpreadsheet()
+    summary = _push(result, spreadsheet, loader=None)
+    assert spreadsheet.created == ["MappedRows"] and summary["appended"] == 1

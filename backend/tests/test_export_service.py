@@ -7,6 +7,8 @@ pandas/openpyxl are unavailable.
 from __future__ import annotations
 
 import asyncio
+import json
+from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
@@ -497,7 +499,7 @@ def _push(result, spreadsheet, task_id="task-kie", loader="default", **kwargs):
 
     return export_task_to_sheets(
         task_id,
-        file_name="invoice.png",
+        file_name=kwargs.pop("file_name", "invoice.png"),
         task_result=result,
         credentials_file=_CRED,
         spreadsheet_id=_SSID,
@@ -664,3 +666,55 @@ def test_p061_without_schema_loader_kie_is_not_written() -> None:
     spreadsheet = _SheetsSpreadsheet()
     summary = _push(result, spreadsheet, loader=None)
     assert spreadsheet.created == ["MappedRows"] and summary["appended"] == 1
+
+
+# --- P-061: Cloud replay fixtures — AC8 真源, committed verbatim, never synthesized ---
+
+_P061_REPLAY_DIR = Path(__file__).resolve().parent / "fixtures" / "p061_cloud"
+
+
+def _cloud_replay_result(doc_type: str) -> Dict[str, Any]:
+    """Real Cloud task result, 2026-12-28 02:34 round @ ``e76e245`` (artifact
+    ``p4_artifacts_e76e245_20261228_023434.tar.gz``, the ruling-designated AC8
+    source; see bus card ``p061-s1b-ruling-and-verification-from-agentd``)."""
+    return json.loads((_P061_REPLAY_DIR / f"p4_result_kie_{doc_type}.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("doc_type,scalar_cols", [("invoice", 23), ("receipt", 14)])
+def test_p061_cloud_replay_fixtures_ac8(doc_type: str, scalar_cols: int) -> None:
+    """AC8 replay: the committed Cloud outputs go through the same service path
+    the router uses — every cell scalar text (no container literal), real
+    header width, real KIE_<DocType> routing, LineItems = real items."""
+    from app.services.sheets_export_service import _cell_text, unwrap_cell_value
+
+    result = _cloud_replay_result(doc_type)
+    fields = result["kie_fields"]
+    assert result["kie_meta"]["resolved_document_type"] == doc_type
+    assert len(fields) == scalar_cols + 1  # scalar columns + items (Cloud reading: 24 / 15)
+    file_name = result["document_info"]["file_name"]
+
+    spreadsheet = _SheetsSpreadsheet()
+    summary = _push(result, spreadsheet, task_id=f"cloud-replay-{doc_type}", file_name=file_name)
+    assert summary.get("skipped") is None
+    tab = "KIE_" + doc_type[:1].upper() + doc_type[1:]
+    assert [w["worksheet"] for w in summary["worksheets"]] == [tab, "LineItems"]
+
+    header = spreadsheet.worksheets[tab].rows[0]
+    assert header[:2] == ["task_id", "file_name"] and len(header) == 2 + scalar_cols
+    rows = spreadsheet.worksheets[tab].rows[1:]
+    assert len(rows) == 1
+    row = dict(zip(header, rows[0]))
+    assert row["file_name"] == file_name
+    assert row["invoice_number"] if doc_type == "invoice" else True
+
+    # real payload flows through unchanged: each schema cell = unwrapped field text
+    for col in header[2:]:
+        assert row[col] == _cell_text(unwrap_cell_value(fields.get(col))), f"cell mismatch on {col}"
+
+    items = unwrap_cell_value(fields["items"])
+    assert isinstance(items, list)
+    line_items = spreadsheet.worksheets["LineItems"].rows
+    assert len(line_items) == 1 + len(items)
+
+    for ws in spreadsheet.worksheets.values():  # AC8: dict_cells == 0, same judge as the Cloud probe
+        _assert_no_container_literals(ws)

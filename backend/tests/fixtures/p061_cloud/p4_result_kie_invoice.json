@@ -1,0 +1,3376 @@
+{
+ "document_info": {
+  "file_name": "sample-invoice.png",
+  "pages": 1,
+  "processed_at": "2026-12-28T02:33:17.345675",
+  "detected_file_type": "image",
+  "page_image_meta": {
+   "page": 1,
+   "width_px": 1173,
+   "height_px": 1515,
+   "sha256": "2d5044dec508f271039c8d24b9e799081afbfa83ad6a33add2b01c3af71c03ba",
+   "coord_space": "image_abs_px",
+   "bbox_to_image_matrix": {
+    "src_space": "image_abs_px",
+    "dst_space": "image_abs_px",
+    "scale_x": 1.0,
+    "scale_y": 1.0,
+    "offset_x": 0.0,
+    "offset_y": 0.0
+   },
+   "image_url": "/api/v1/tasks/c934438a-7ab5-4415-9901-d5ced824df61/page-image/1"
+  },
+  "debug_artifacts": []
+ },
+ "layout": {
+  "engine": "PP-StructureV3",
+  "total_pages": 1,
+  "elements": [
+   {
+    "id": "p1_e12",
+    "page": 1,
+    "type": "header",
+    "type_name": "Header",
+    "bbox": {
+     "x": 971.0,
+     "y": 77.0,
+     "width": 131.0,
+     "height": 28.0
+    },
+    "polygon_preprocessed": [
+     971.0,
+     77.0,
+     1102.0,
+     77.0,
+     1102.0,
+     105.0,
+     971.0,
+     105.0
+    ],
+    "confidence": 0.608423113822937,
+    "reading_order": null,
+    "text": "INVOICE"
+   },
+   {
+    "id": "p1_e0",
+    "page": 1,
+    "type": "paragraph_title",
+    "type_name": "Paragraph Title",
+    "bbox": {
+     "x": 75.0,
+     "y": 91.0,
+     "width": 242.0,
+     "height": 27.0
+    },
+    "polygon_preprocessed": [
+     75.0,
+     91.0,
+     317.0,
+     91.0,
+     317.0,
+     118.0,
+     75.0,
+     118.0
+    ],
+    "confidence": 0.49098876118659973,
+    "reading_order": 1,
+    "text": "CONTOSO LTD."
+   },
+   {
+    "id": "p1_e5",
+    "page": 1,
+    "type": "text",
+    "type_name": "Text",
+    "bbox": {
+     "x": 678.0,
+     "y": 192.0,
+     "width": 427.0,
+     "height": 162.0
+    },
+    "polygon_preprocessed": [
+     678.0,
+     192.0,
+     1105.0,
+     192.0,
+     1105.0,
+     354.0,
+     678.0,
+     354.0
+    ],
+    "confidence": 0.9646070599555969,
+    "reading_order": 6,
+    "text": "INVOICE: INV-100 INVOICE DATE: 11/15/2019 DUE DATE: 12/15/2019 CUSTOMER NAME:MICROSOFT CORPORATION SERVICE PERIOD:10/14/2019-11/14/2019 CUSTOMER ID: CID-12345"
+   },
+   {
+    "id": "p1_e1",
+    "page": 1,
+    "type": "text",
+    "type_name": "Text",
+    "bbox": {
+     "x": 74.0,
+     "y": 194.0,
+     "width": 215.0,
+     "height": 76.0
+    },
+    "polygon_preprocessed": [
+     74.0,
+     194.0,
+     289.0,
+     194.0,
+     289.0,
+     270.0,
+     74.0,
+     270.0
+    ],
+    "confidence": 0.9421817660331726,
+    "reading_order": 2,
+    "text": "Contoso Headquarters 123 456 th St New York, NY, 10001"
+   },
+   {
+    "id": "p1_e2",
+    "page": 1,
+    "type": "text",
+    "type_name": "Text",
+    "bbox": {
+     "x": 74.0,
+     "y": 363.0,
+     "width": 202.0,
+     "height": 76.0
+    },
+    "polygon_preprocessed": [
+     74.0,
+     363.0,
+     276.0,
+     363.0,
+     276.0,
+     439.0,
+     74.0,
+     439.0
+    ],
+    "confidence": 0.9547550678253174,
+    "reading_order": 3,
+    "text": "Microsoft Corp 123 Other St, Redmond WA, 98052"
+   },
+   {
+    "id": "p1_e3",
+    "page": 1,
+    "type": "text",
+    "type_name": "Text",
+    "bbox": {
+     "x": 73.0,
+     "y": 489.0,
+     "width": 203.0,
+     "height": 105.0
+    },
+    "polygon_preprocessed": [
+     73.0,
+     489.0,
+     276.0,
+     489.0,
+     276.0,
+     594.0,
+     73.0,
+     594.0
+    ],
+    "confidence": 0.9051932692527771,
+    "reading_order": 4,
+    "text": "BILL TO:Microsoft Finance 123 Bill St,Redmond WA, 98052"
+   },
+   {
+    "id": "p1_e4",
+    "page": 1,
+    "type": "text",
+    "type_name": "Text",
+    "bbox": {
+     "x": 455.0,
+     "y": 489.0,
+     "width": 201.0,
+     "height": 105.0
+    },
+    "polygon_preprocessed": [
+     455.0,
+     489.0,
+     656.0,
+     489.0,
+     656.0,
+     594.0,
+     455.0,
+     594.0
+    ],
+    "confidence": 0.8628709316253662,
+    "reading_order": 5,
+    "text": "SHIP TO:Microsoft Delivery 123 Ship St,Redmond WA,98052"
+   },
+   {
+    "id": "p1_e6",
+    "page": 1,
+    "type": "text",
+    "type_name": "Text",
+    "bbox": {
+     "x": 852.0,
+     "y": 489.0,
+     "width": 201.0,
+     "height": 104.0
+    },
+    "polygon_preprocessed": [
+     852.0,
+     489.0,
+     1053.0,
+     489.0,
+     1053.0,
+     593.0,
+     852.0,
+     593.0
+    ],
+    "confidence": 0.8656020760536194,
+    "reading_order": 7,
+    "text": "SERVICE ADDRESS:Microsoft Services 123 Service St,Redmond WA, 98052"
+   },
+   {
+    "id": "p1_e7",
+    "page": 1,
+    "type": "table",
+    "type_name": "Table",
+    "bbox": {
+     "x": 67.0,
+     "y": 630.0,
+     "width": 1036.0,
+     "height": 76.0
+    },
+    "polygon_preprocessed": [
+     67.0,
+     630.0,
+     1103.0,
+     630.0,
+     1103.0,
+     706.0,
+     67.0,
+     706.0
+    ],
+    "confidence": 0.9664783477783203,
+    "reading_order": null,
+    "text": "<html><body><table><tbody><tr><td>SALESPERSON</td><td>P.O.NUMBER</td><td>REQUISITIONER</td><td>SHIPPED VIA</td><td>F.O.B.POINT</td><td>TERMS</td></tr><tr><td></td><td>PO-3333</td><td></td><td></td><td></td><td></td></tr></tbody></table></body></html>",
+    "html": "<html><body><table><tr><td>DATE</td><td>ITEM CODE</td><td>DESCRIPTION</td><td>QTY</td><td>UM</td><td>PRICE</td><td>TAX</td><td>AMOUNT</td></tr><tr><td>3/4/2021</td><td>A123</td><td>Consulting Services</td><td>2</td><td>hours</td><td>$30.00</td><td>$6.00</td><td>$60.00</td></tr><tr><td>3/5/2021</td><td>B456</td><td>Document Fee</td><td>3</td><td></td><td>$10.00</td><td>$3.00</td><td>$30.00</td></tr><tr><td>3/6/2021</td><td>C789</td><td>Printing Fee</td><td>10</td><td>pages</td><td>$1.00</td><td>$1.00</td><td>$10.00</td></tr></table></body></html>",
+    "cell_confidence": {
+     "cells": [
+      0.999231,
+      0.981952,
+      0.997928,
+      0.987015,
+      0.99312,
+      0.998933,
+      0.996026,
+      0.997297,
+      0.999562,
+      0.999383,
+      0.959849,
+      0.999445,
+      0.999518,
+      0.998366,
+      0.997693,
+      0.997951,
+      0.999715,
+      0.998644,
+      0.991466,
+      0.999564,
+      null,
+      0.997407,
+      0.99813,
+      0.998732,
+      0.999773,
+      0.999117,
+      0.982137,
+      0.99985,
+      0.999354,
+      0.997557,
+      0.997413,
+      0.99773
+     ],
+     "frame": "raw",
+     "measured": true,
+     "reason": "ok",
+     "hits": 31,
+     "n_rec": 31,
+     "n_cells": 32
+    }
+   },
+   {
+    "id": "p1_e8",
+    "page": 1,
+    "type": "table",
+    "type_name": "Table",
+    "bbox": {
+     "x": 66.0,
+     "y": 734.0,
+     "width": 1038.0,
+     "height": 164.0
+    },
+    "polygon_preprocessed": [
+     66.0,
+     734.0,
+     1104.0,
+     734.0,
+     1104.0,
+     898.0,
+     66.0,
+     898.0
+    ],
+    "confidence": 0.9758740067481995,
+    "reading_order": null,
+    "text": "<html><body><table><tr><td>DATE</td><td>ITEM CODE</td><td>DESCRIPTION</td><td>QTY</td><td>UM</td><td>PRICE</td><td>TAX</td><td>AMOUNT</td></tr><tr><td>3/4/2021</td><td>A 123</td><td>Consulting Services</td><td>2</td><td>hours</td><td>$30.00</td><td>$6.00</td><td>$60.00</td></tr><tr><td>3/5/2021</td><td>B 456</td><td>Document Fee</td><td>3</td><td></td><td>$10.00</td><td>$3.00</td><td>$30.00</td></tr><tr><td>3/6/2021</td><td>C 789</td><td>Printing Fee</td><td>10</td><td>pages</td><td>$1.00</td><td>$1.00</td><td>$10.00</td></tr></table></body></html>",
+    "html": "<html><body><table><tbody><tr><td>SALESPERSON</td><td>P.O.NUMBER</td><td>REQUISITIONER</td><td>SHIPPED VIA</td><td>F.O.B.POINT</td><td>TERMS</td></tr><tr><td></td><td>PO-3333</td><td></td><td></td><td></td><td></td></tr></tbody></table></body></html>",
+    "cell_confidence": {
+     "cells": [
+      0.99853,
+      0.995428,
+      0.997984,
+      0.982172,
+      0.991946,
+      0.997134,
+      null,
+      0.998687,
+      null,
+      null,
+      null,
+      null
+     ],
+     "frame": "raw",
+     "measured": true,
+     "reason": "ok",
+     "hits": 7,
+     "n_rec": 7,
+     "n_cells": 12
+    }
+   },
+   {
+    "id": "p1_e9",
+    "page": 1,
+    "type": "text",
+    "type_name": "Text",
+    "bbox": {
+     "x": 658.0,
+     "y": 939.0,
+     "width": 447.0,
+     "height": 205.0
+    },
+    "polygon_preprocessed": [
+     658.0,
+     939.0,
+     1105.0,
+     939.0,
+     1105.0,
+     1144.0,
+     658.0,
+     1144.0
+    ],
+    "confidence": 0.7456623315811157,
+    "reading_order": 8,
+    "text": "SUBTOTAL $100.00 SALES TAX $10.00 TOTAL $110.00 PREVIOUS UNPAID BALANCE $500.00 AMOUNT DUE $610.00"
+   },
+   {
+    "id": "p1_e10",
+    "page": 1,
+    "type": "text",
+    "type_name": "Text",
+    "bbox": {
+     "x": 427.0,
+     "y": 1177.0,
+     "width": 313.0,
+     "height": 19.0
+    },
+    "polygon_preprocessed": [
+     427.0,
+     1177.0,
+     740.0,
+     1177.0,
+     740.0,
+     1196.0,
+     427.0,
+     1196.0
+    ],
+    "confidence": 0.5131441950798035,
+    "reading_order": 9,
+    "text": "THANK YOU FOR YOUR BUSINESS!"
+   },
+   {
+    "id": "p1_e11",
+    "page": 1,
+    "type": "text",
+    "type_name": "Text",
+    "bbox": {
+     "x": 74.0,
+     "y": 1262.0,
+     "width": 198.0,
+     "height": 106.0
+    },
+    "polygon_preprocessed": [
+     74.0,
+     1262.0,
+     272.0,
+     1262.0,
+     272.0,
+     1368.0,
+     74.0,
+     1368.0
+    ],
+    "confidence": 0.9563350677490234,
+    "reading_order": 10,
+    "text": "REMIT TO: Contoso Billing 123 Remit St New York, NY, 10001"
+   }
+  ],
+  "page_layouts": [
+   {
+    "page": 1,
+    "header": 1,
+    "paragraph_title": 1,
+    "text": 9,
+    "table": 2
+   }
+  ],
+  "summary": {
+   "total_elements": 13,
+   "type_counts": {
+    "header": 1,
+    "paragraph_title": 1,
+    "text": 9,
+    "table": 2
+   },
+   "has_tables": true,
+   "has_figures": false,
+   "has_formulas": false
+  },
+  "angle_deg": 0.0,
+  "use_doc_unwarping": false,
+  "use_doc_orientation_classify": true,
+  "input_size": {
+   "width": 1173.0,
+   "height": 1515.0
+  },
+  "output_size": {
+   "width": 1173.0,
+   "height": 1515.0
+  },
+  "preprocessed_image_path": "./uploads/c934438a-7ab5-4415-9901-d5ced824df61/sample-invoice.png_preprocessed.png",
+  "preprocessed_image_width": 1173.0,
+  "preprocessed_image_height": 1515.0,
+  "engine_used": "ppstructure"
+ },
+ "layout_engine_used": "ppstructure",
+ "figures": {
+  "figure_count": 0,
+  "cropped_count": 0,
+  "merged_count": 0,
+  "warnings": [],
+  "errors": [],
+  "items": []
+ },
+ "table_extraction_meta": {
+  "strategy": "layout_first",
+  "engine_requested": "ppstructure",
+  "allow_fullpage_fallback": false,
+  "layout_present": true,
+  "layout_table_blocks": 2,
+  "tables_returned": 2,
+  "service": {
+   "strategy": "layout_first",
+   "engine_requested": "ppstructure",
+   "allow_fullpage_fallback": false,
+   "layout_elements": 13,
+   "layout_table_blocks": 2,
+   "path": "layout_first",
+   "reason": "layout_tables_consumed",
+   "fallback_activated": false,
+   "engine_used": "ppstructure",
+   "tables_returned": 2
+  }
+ },
+ "tables": [
+  {
+   "id": "p1_e7",
+   "page": 1,
+   "engine": "PP-Structure-Table",
+   "bbox": {
+    "x": 67.0,
+    "y": 630.0,
+    "width": 1036.0,
+    "height": 76.0
+   },
+   "confidence": 0.9664783477783203,
+   "html": "<table><tr><td>DATE</td><td>ITEM CODE</td><td>DESCRIPTION</td><td>QTY</td><td>UM</td><td>PRICE</td><td>TAX</td><td>AMOUNT</td></tr><tr><td>3/4/2021</td><td>A123</td><td>Consulting Services</td><td>2</td><td>hours</td><td>$30.00</td><td>$6.00</td><td>$60.00</td></tr><tr><td>3/5/2021</td><td>B456</td><td>Document Fee</td><td>3</td><td></td><td>$10.00</td><td>$3.00</td><td>$30.00</td></tr><tr><td>3/6/2021</td><td>C789</td><td>Printing Fee</td><td>10</td><td>pages</td><td>$1.00</td><td>$1.00</td><td>$10.00</td></tr></table>",
+   "data": [
+    [
+     "DATE",
+     "ITEM CODE",
+     "DESCRIPTION",
+     "QTY",
+     "UM",
+     "PRICE",
+     "TAX",
+     "AMOUNT"
+    ],
+    [
+     "3/4/2021",
+     "A123",
+     "Consulting Services",
+     "2",
+     "hours",
+     "$30.00",
+     "$6.00",
+     "$60.00"
+    ],
+    [
+     "3/5/2021",
+     "B456",
+     "Document Fee",
+     "3",
+     "",
+     "$10.00",
+     "$3.00",
+     "$30.00"
+    ],
+    [
+     "3/6/2021",
+     "C789",
+     "Printing Fee",
+     "10",
+     "pages",
+     "$1.00",
+     "$1.00",
+     "$10.00"
+    ]
+   ],
+   "html_structure": {
+    "rows": [
+     {
+      "cells": [
+       {
+        "text": "DATE",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "ITEM CODE",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "DESCRIPTION",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "QTY",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "UM",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "PRICE",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "TAX",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "AMOUNT",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       }
+      ],
+      "is_header_row": true
+     },
+     {
+      "cells": [
+       {
+        "text": "3/4/2021",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "A123",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "Consulting Services",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "2",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "hours",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "$30.00",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "$6.00",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "$60.00",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       }
+      ],
+      "is_header_row": true
+     },
+     {
+      "cells": [
+       {
+        "text": "3/5/2021",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "B456",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "Document Fee",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "3",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "$10.00",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "$3.00",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "$30.00",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       }
+      ],
+      "is_header_row": true
+     },
+     {
+      "cells": [
+       {
+        "text": "3/6/2021",
+        "is_header": false,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "C789",
+        "is_header": false,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "Printing Fee",
+        "is_header": false,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "10",
+        "is_header": false,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "pages",
+        "is_header": false,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "$1.00",
+        "is_header": false,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "$1.00",
+        "is_header": false,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "$10.00",
+        "is_header": false,
+        "rowspan": 1,
+        "colspan": 1
+       }
+      ],
+      "is_header_row": false
+     }
+    ],
+    "has_merged_cells": false,
+    "header_rows": 3,
+    "header_span_map": [],
+    "span_map": [
+     {
+      "row": 0,
+      "col": 0,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 0,
+      "col": 1,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 0,
+      "col": 2,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 0,
+      "col": 3,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 0,
+      "col": 4,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 0,
+      "col": 5,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 0,
+      "col": 6,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 0,
+      "col": 7,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 1,
+      "col": 0,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 1,
+      "col": 1,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 1,
+      "col": 2,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 1,
+      "col": 3,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 1,
+      "col": 4,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 1,
+      "col": 5,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 1,
+      "col": 6,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 1,
+      "col": 7,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 2,
+      "col": 0,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 2,
+      "col": 1,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 2,
+      "col": 2,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 2,
+      "col": 3,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 2,
+      "col": 4,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 2,
+      "col": 5,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 2,
+      "col": 6,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 2,
+      "col": 7,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 3,
+      "col": 0,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 3,
+      "col": 1,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 3,
+      "col": 2,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 3,
+      "col": 3,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 3,
+      "col": 4,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 3,
+      "col": 5,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 3,
+      "col": 6,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 3,
+      "col": 7,
+      "rowspan": 1,
+      "colspan": 1
+     }
+    ]
+   },
+   "rows": 4,
+   "columns": 8,
+   "engine_used": "ppstructure",
+   "cell_confidence": {
+    "cells": [
+     0.999231,
+     0.981952,
+     0.997928,
+     0.987015,
+     0.99312,
+     0.998933,
+     0.996026,
+     0.997297,
+     0.999562,
+     0.999383,
+     0.959849,
+     0.999445,
+     0.999518,
+     0.998366,
+     0.997693,
+     0.997951,
+     0.999715,
+     0.998644,
+     0.991466,
+     0.999564,
+     null,
+     0.997407,
+     0.99813,
+     0.998732,
+     0.999773,
+     0.999117,
+     0.982137,
+     0.99985,
+     0.999354,
+     0.997557,
+     0.997413,
+     0.99773
+    ],
+    "frame": "raw",
+    "measured": true,
+    "reason": "ok",
+    "hits": 31,
+    "n_rec": 31,
+    "n_cells": 32
+   },
+   "cell_confidence_grid": [
+    [
+     0.999231,
+     0.981952,
+     0.997928,
+     0.987015,
+     0.99312,
+     0.998933,
+     0.996026,
+     0.997297
+    ],
+    [
+     0.999562,
+     0.999383,
+     0.959849,
+     0.999445,
+     0.999518,
+     0.998366,
+     0.997693,
+     0.997951
+    ],
+    [
+     0.999715,
+     0.998644,
+     0.991466,
+     0.999564,
+     null,
+     0.997407,
+     0.99813,
+     0.998732
+    ],
+    [
+     0.999773,
+     0.999117,
+     0.982137,
+     0.99985,
+     0.999354,
+     0.997557,
+     0.997413,
+     0.99773
+    ]
+   ],
+   "cell_td_span": [
+    {
+     "row": 0,
+     "col": 0,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 0,
+     "col": 1,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 0,
+     "col": 2,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 0,
+     "col": 3,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 0,
+     "col": 4,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 0,
+     "col": 5,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 0,
+     "col": 6,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 0,
+     "col": 7,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 1,
+     "col": 0,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 1,
+     "col": 1,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 1,
+     "col": 2,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 1,
+     "col": 3,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 1,
+     "col": 4,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 1,
+     "col": 5,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 1,
+     "col": 6,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 1,
+     "col": 7,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 2,
+     "col": 0,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 2,
+     "col": 1,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 2,
+     "col": 2,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 2,
+     "col": 3,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 2,
+     "col": 4,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 2,
+     "col": 5,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 2,
+     "col": 6,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 2,
+     "col": 7,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 3,
+     "col": 0,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 3,
+     "col": 1,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 3,
+     "col": 2,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 3,
+     "col": 3,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 3,
+     "col": 4,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 3,
+     "col": 5,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 3,
+     "col": 6,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 3,
+     "col": 7,
+     "rowspan": 1,
+     "colspan": 1
+    }
+   ]
+  },
+  {
+   "id": "p1_e8",
+   "page": 1,
+   "engine": "PP-Structure-Table",
+   "bbox": {
+    "x": 66.0,
+    "y": 734.0,
+    "width": 1038.0,
+    "height": 164.0
+   },
+   "confidence": 0.9758740067481995,
+   "html": "<table><tbody><tr><td>SALESPERSON</td><td>P.O.NUMBER</td><td>REQUISITIONER</td><td>SHIPPED VIA</td><td>F.O.B.POINT</td><td>TERMS</td></tr><tr><td></td><td>PO-3333</td><td></td><td></td><td></td><td></td></tr></tbody></table>",
+   "data": [
+    [
+     "SALESPERSON",
+     "P.O.NUMBER",
+     "REQUISITIONER",
+     "SHIPPED VIA",
+     "F.O.B.POINT",
+     "TERMS"
+    ],
+    [
+     "",
+     "PO-3333",
+     "",
+     "",
+     "",
+     ""
+    ]
+   ],
+   "html_structure": {
+    "rows": [
+     {
+      "cells": [
+       {
+        "text": "SALESPERSON",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "P.O.NUMBER",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "REQUISITIONER",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "SHIPPED VIA",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "F.O.B.POINT",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "TERMS",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       }
+      ],
+      "is_header_row": true
+     },
+     {
+      "cells": [
+       {
+        "text": "",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "PO-3333",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       },
+       {
+        "text": "",
+        "is_header": true,
+        "rowspan": 1,
+        "colspan": 1
+       }
+      ],
+      "is_header_row": true
+     }
+    ],
+    "has_merged_cells": false,
+    "header_rows": 2,
+    "header_span_map": [],
+    "span_map": [
+     {
+      "row": 0,
+      "col": 0,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 0,
+      "col": 1,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 0,
+      "col": 2,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 0,
+      "col": 3,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 0,
+      "col": 4,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 0,
+      "col": 5,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 1,
+      "col": 0,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 1,
+      "col": 1,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 1,
+      "col": 2,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 1,
+      "col": 3,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 1,
+      "col": 4,
+      "rowspan": 1,
+      "colspan": 1
+     },
+     {
+      "row": 1,
+      "col": 5,
+      "rowspan": 1,
+      "colspan": 1
+     }
+    ]
+   },
+   "rows": 2,
+   "columns": 6,
+   "engine_used": "ppstructure",
+   "cell_confidence": {
+    "cells": [
+     0.99853,
+     0.995428,
+     0.997984,
+     0.982172,
+     0.991946,
+     0.997134,
+     null,
+     0.998687,
+     null,
+     null,
+     null,
+     null
+    ],
+    "frame": "raw",
+    "measured": true,
+    "reason": "ok",
+    "hits": 7,
+    "n_rec": 7,
+    "n_cells": 12
+   },
+   "cell_confidence_grid": [
+    [
+     0.99853,
+     0.995428,
+     0.997984,
+     0.982172,
+     0.991946,
+     0.997134
+    ],
+    [
+     null,
+     0.998687,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "cell_td_span": [
+    {
+     "row": 0,
+     "col": 0,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 0,
+     "col": 1,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 0,
+     "col": 2,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 0,
+     "col": 3,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 0,
+     "col": 4,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 0,
+     "col": 5,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 1,
+     "col": 0,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 1,
+     "col": 1,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 1,
+     "col": 2,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 1,
+     "col": 3,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 1,
+     "col": 4,
+     "rowspan": 1,
+     "colspan": 1
+    },
+    {
+     "row": 1,
+     "col": 5,
+     "rowspan": 1,
+     "colspan": 1
+    }
+   ]
+  }
+ ],
+ "table_backfill": {
+  "enabled": true,
+  "pages_judged": 0,
+  "pages_text_layer_trusted": 0,
+  "pages_skipped_preprocessed": 0,
+  "cells_candidates": 0,
+  "cells_confirmed": 0,
+  "cells_backfilled": 0,
+  "cells_mismatch": 0,
+  "backfill_rate": 0.0,
+  "mismatch_rate": 0.0,
+  "mismatch_details": [],
+  "mismatch_details_truncated": 0,
+  "page_verdicts": [],
+  "align_reason_counts": {
+   "value_match": 0,
+   "geometric": 0,
+   "cluster": 0,
+   "sanity_reject": 0,
+   "no_aligned_line": 0,
+   "crossing": 0,
+   "multi_line": 0,
+   "shape_mismatch": 0,
+   "band_range_incomplete": 0
+  }
+ },
+ "kie_input": {
+  "file_path": "./uploads/c934438a-7ab5-4415-9901-d5ced824df61/sample-invoice.png",
+  "preprocessed_image_path": "./uploads/c934438a-7ab5-4415-9901-d5ced824df61/sample-invoice.png_preprocessed.png",
+  "layout_present": true,
+  "table_meta": {
+   "strategy": "layout_first",
+   "engine_requested": "ppstructure",
+   "allow_fullpage_fallback": false,
+   "layout_present": true,
+   "layout_table_blocks": 2,
+   "tables_returned": 2,
+   "service": {
+    "strategy": "layout_first",
+    "engine_requested": "ppstructure",
+    "allow_fullpage_fallback": false,
+    "layout_elements": 13,
+    "layout_table_blocks": 2,
+    "path": "layout_first",
+    "reason": "layout_tables_consumed",
+    "fallback_activated": false,
+    "engine_used": "ppstructure",
+    "tables_returned": 2
+   }
+  },
+  "tables_count": 2
+ },
+ "kie_fields_v2": {
+  "schema_version": 2,
+  "doc_type": "invoice",
+  "fields": {
+   "invoice_number": {
+    "value": "INV-100",
+    "confidence": null,
+    "presence": "present",
+    "bbox": null
+   },
+   "invoice_date": {
+    "value": "11/15/2019",
+    "confidence": null,
+    "presence": "present",
+    "bbox": null
+   },
+   "due_date": {
+    "value": "12/15/2019",
+    "confidence": null,
+    "presence": "present",
+    "bbox": null
+   },
+   "seller_name": {
+    "value": "Contoso Ltd.",
+    "confidence": null,
+    "presence": "present",
+    "bbox": null
+   },
+   "seller_address": {
+    "value": "Contoso Headquarters\n123 456th St\nNew York, NY, 10001",
+    "confidence": null,
+    "presence": "present",
+    "bbox": null
+   },
+   "seller_tax_id": {
+    "value": "",
+    "confidence": null,
+    "presence": "not_present",
+    "bbox": null
+   },
+   "buyer_name": {
+    "value": "Microsoft Corporation",
+    "confidence": null,
+    "presence": "present",
+    "bbox": null
+   },
+   "buyer_address": {
+    "value": "Microsoft Delivery\n123 Ship St,\nRedmond WA, 98052",
+    "confidence": null,
+    "presence": "present",
+    "bbox": null
+   },
+   "buyer_tax_id": {
+    "value": "CID-12345",
+    "confidence": null,
+    "presence": "present",
+    "bbox": null
+   },
+   "currency": {
+    "value": "USD",
+    "confidence": null,
+    "presence": "present",
+    "bbox": null
+   },
+   "subtotal": {
+    "value": "100.00",
+    "confidence": null,
+    "presence": "present",
+    "bbox": null
+   },
+   "tax_total": {
+    "value": "10.00",
+    "confidence": null,
+    "presence": "present",
+    "bbox": null
+   },
+   "total": {
+    "value": "110.00",
+    "confidence": null,
+    "presence": "present",
+    "bbox": null
+   },
+   "amount_due": {
+    "value": "610.00",
+    "confidence": null,
+    "presence": "present",
+    "bbox": null
+   },
+   "payment_terms": {
+    "value": "",
+    "confidence": null,
+    "presence": "not_present",
+    "bbox": null
+   },
+   "purchase_order": {
+    "value": "PO-3333",
+    "confidence": null,
+    "presence": "present",
+    "bbox": null
+   },
+   "previous_unpaid_balance": {
+    "value": "500.00",
+    "confidence": null,
+    "presence": "present",
+    "bbox": null
+   },
+   "remittance_address": {
+    "value": "Contoso Billing\n123 Remit St\nNew York, NY, 10001",
+    "confidence": null,
+    "presence": "present",
+    "bbox": null
+   },
+   "billing_address": {
+    "value": "Microsoft Finance\n123 Bill St,\nRedmond WA, 98052",
+    "confidence": null,
+    "presence": "present",
+    "bbox": null
+   },
+   "shipping_address": {
+    "value": "Microsoft Delivery\n123 Ship St,\nRedmond WA, 98052",
+    "confidence": null,
+    "presence": "present",
+    "bbox": null
+   },
+   "service_address": {
+    "value": "Microsoft Services\n123 Service St,\nRedmond WA, 98052",
+    "confidence": null,
+    "presence": "present",
+    "bbox": null
+   },
+   "service_start_date": {
+    "value": "10/14/2019",
+    "confidence": null,
+    "presence": "present",
+    "bbox": null
+   },
+   "service_end_date": {
+    "value": "11/14/2019",
+    "confidence": null,
+    "presence": "present",
+    "bbox": null
+   },
+   "items": {
+    "value": [
+     {
+      "description": {
+       "value": "Consulting Services",
+       "confidence": null,
+       "presence": "present"
+      },
+      "quantity": {
+       "value": "2",
+       "confidence": null,
+       "presence": "present"
+      },
+      "unit": {
+       "value": "hours",
+       "confidence": null,
+       "presence": "present"
+      },
+      "unit_price": {
+       "value": "$30.00",
+       "confidence": null,
+       "presence": "present"
+      },
+      "tax": {
+       "value": "$6.00",
+       "confidence": null,
+       "presence": "present"
+      },
+      "amount": {
+       "value": "$60.00",
+       "confidence": null,
+       "presence": "present"
+      },
+      "product_code": {
+       "value": "A123",
+       "confidence": null,
+       "presence": "present"
+      },
+      "item_date": {
+       "value": "3/4/2021",
+       "confidence": null,
+       "presence": "present"
+      }
+     },
+     {
+      "description": {
+       "value": "Document Fee",
+       "confidence": null,
+       "presence": "present"
+      },
+      "quantity": {
+       "value": "3",
+       "confidence": null,
+       "presence": "present"
+      },
+      "unit": {
+       "value": "",
+       "confidence": null,
+       "presence": "not_present"
+      },
+      "unit_price": {
+       "value": "$10.00",
+       "confidence": null,
+       "presence": "present"
+      },
+      "tax": {
+       "value": "$3.00",
+       "confidence": null,
+       "presence": "present"
+      },
+      "amount": {
+       "value": "$30.00",
+       "confidence": null,
+       "presence": "present"
+      },
+      "product_code": {
+       "value": "B456",
+       "confidence": null,
+       "presence": "present"
+      },
+      "item_date": {
+       "value": "3/5/2021",
+       "confidence": null,
+       "presence": "present"
+      }
+     },
+     {
+      "description": {
+       "value": "Printing Fee",
+       "confidence": null,
+       "presence": "present"
+      },
+      "quantity": {
+       "value": "10",
+       "confidence": null,
+       "presence": "present"
+      },
+      "unit": {
+       "value": "pages",
+       "confidence": null,
+       "presence": "present"
+      },
+      "unit_price": {
+       "value": "$1.00",
+       "confidence": null,
+       "presence": "present"
+      },
+      "tax": {
+       "value": "$1.00",
+       "confidence": null,
+       "presence": "present"
+      },
+      "amount": {
+       "value": "$10.00",
+       "confidence": null,
+       "presence": "present"
+      },
+      "product_code": {
+       "value": "C789",
+       "confidence": null,
+       "presence": "present"
+      },
+      "item_date": {
+       "value": "3/6/2021",
+       "confidence": null,
+       "presence": "present"
+      }
+     }
+    ],
+    "confidence": null,
+    "presence": "present",
+    "bbox": null
+   }
+  }
+ },
+ "kie_fields": {
+  "invoice_number": "INV-100",
+  "invoice_date": "11/15/2019",
+  "due_date": "12/15/2019",
+  "seller_name": "Contoso Ltd.",
+  "seller_address": "Contoso Headquarters\n123 456th St\nNew York, NY, 10001",
+  "seller_tax_id": "not_present",
+  "buyer_name": "Microsoft Corporation",
+  "buyer_address": "Microsoft Delivery\n123 Ship St,\nRedmond WA, 98052",
+  "buyer_tax_id": "CID-12345",
+  "currency": "USD",
+  "subtotal": "100.00",
+  "tax_total": "10.00",
+  "total": "110.00",
+  "amount_due": "610.00",
+  "payment_terms": "not present",
+  "purchase_order": "PO-3333",
+  "previous_unpaid_balance": "500.00",
+  "remittance_address": "Contoso Billing\n123 Remit St\nNew York, NY, 10001",
+  "billing_address": "Microsoft Finance\n123 Bill St,\nRedmond WA, 98052",
+  "shipping_address": "Microsoft Delivery\n123 Ship St,\nRedmond WA, 98052",
+  "service_address": "Microsoft Services\n123 Service St,\nRedmond WA, 98052",
+  "service_start_date": "10/14/2019",
+  "service_end_date": "11/14/2019",
+  "items": [
+   {
+    "description": "Consulting Services",
+    "quantity": "2",
+    "unit": "hours",
+    "unit_price": "$30.00",
+    "tax": "$6.00",
+    "amount": "$60.00",
+    "product_code": "A123",
+    "item_date": "3/4/2021"
+   },
+   {
+    "description": "Document Fee",
+    "quantity": "3",
+    "unit": "",
+    "unit_price": "$10.00",
+    "tax": "$3.00",
+    "amount": "$30.00",
+    "product_code": "B456",
+    "item_date": "3/5/2021"
+   },
+   {
+    "description": "Printing Fee",
+    "quantity": "10",
+    "unit": "pages",
+    "unit_price": "$1.00",
+    "tax": "$1.00",
+    "amount": "$10.00",
+    "product_code": "C789",
+    "item_date": "3/6/2021"
+   }
+  ]
+ },
+ "kie_validation": {
+  "validation_passed": true,
+  "validation_fields_passed": 24,
+  "validation_fields_failed": 0,
+  "validation_field_results": {
+   "invoice_number": {
+    "valid": true,
+    "value": "INV-100",
+    "rule": "none"
+   },
+   "invoice_date": {
+    "valid": true,
+    "value": "11/15/2019",
+    "rule": "date"
+   },
+   "due_date": {
+    "valid": true,
+    "value": "12/15/2019",
+    "rule": "none"
+   },
+   "seller_name": {
+    "valid": true,
+    "value": "Contoso Ltd.",
+    "rule": "none"
+   },
+   "seller_address": {
+    "valid": true,
+    "value": "Contoso Headquarters\n123 456th St\nNew York, NY, 10001",
+    "rule": "none"
+   },
+   "seller_tax_id": {
+    "valid": true,
+    "value": "not_present",
+    "rule": "none"
+   },
+   "buyer_name": {
+    "valid": true,
+    "value": "Microsoft Corporation",
+    "rule": "none"
+   },
+   "buyer_address": {
+    "valid": true,
+    "value": "Microsoft Delivery\n123 Ship St,\nRedmond WA, 98052",
+    "rule": "none"
+   },
+   "buyer_tax_id": {
+    "valid": true,
+    "value": "CID-12345",
+    "rule": "none"
+   },
+   "currency": {
+    "valid": true,
+    "value": "USD",
+    "rule": "none"
+   },
+   "subtotal": {
+    "valid": true,
+    "value": "100.00",
+    "rule": "currency"
+   },
+   "tax_total": {
+    "valid": true,
+    "value": "10.00",
+    "rule": "none"
+   },
+   "total": {
+    "valid": true,
+    "value": "110.00",
+    "rule": "currency"
+   },
+   "amount_due": {
+    "valid": true,
+    "value": "610.00",
+    "rule": "none"
+   },
+   "payment_terms": {
+    "valid": true,
+    "value": "not present",
+    "rule": "none"
+   },
+   "purchase_order": {
+    "valid": true,
+    "value": "PO-3333",
+    "rule": "none"
+   },
+   "previous_unpaid_balance": {
+    "valid": true,
+    "value": "500.00",
+    "rule": "none"
+   },
+   "remittance_address": {
+    "valid": true,
+    "value": "Contoso Billing\n123 Remit St\nNew York, NY, 10001",
+    "rule": "none"
+   },
+   "billing_address": {
+    "valid": true,
+    "value": "Microsoft Finance\n123 Bill St,\nRedmond WA, 98052",
+    "rule": "none"
+   },
+   "shipping_address": {
+    "valid": true,
+    "value": "Microsoft Delivery\n123 Ship St,\nRedmond WA, 98052",
+    "rule": "none"
+   },
+   "service_address": {
+    "valid": true,
+    "value": "Microsoft Services\n123 Service St,\nRedmond WA, 98052",
+    "rule": "none"
+   },
+   "service_start_date": {
+    "valid": true,
+    "value": "10/14/2019",
+    "rule": "none"
+   },
+   "service_end_date": {
+    "valid": true,
+    "value": "11/14/2019",
+    "rule": "none"
+   },
+   "items": {
+    "valid": true,
+    "value": [
+     {
+      "description": "Consulting Services",
+      "quantity": "2",
+      "unit": "hours",
+      "unit_price": "$30.00",
+      "tax": "$6.00",
+      "amount": "$60.00",
+      "product_code": "A123",
+      "item_date": "3/4/2021"
+     },
+     {
+      "description": "Document Fee",
+      "quantity": "3",
+      "unit": "",
+      "unit_price": "$10.00",
+      "tax": "$3.00",
+      "amount": "$30.00",
+      "product_code": "B456",
+      "item_date": "3/5/2021"
+     },
+     {
+      "description": "Printing Fee",
+      "quantity": "10",
+      "unit": "pages",
+      "unit_price": "$1.00",
+      "tax": "$1.00",
+      "amount": "$10.00",
+      "product_code": "C789",
+      "item_date": "3/6/2021"
+     }
+    ],
+    "rule": "none"
+   }
+  }
+ },
+ "kie_validation_conservation": [
+  {
+   "equation": "subtotal == Σ items.amount",
+   "lhs": 100.0,
+   "rhs": 100.0,
+   "passed": true
+  },
+  {
+   "equation": "total == subtotal + tax_total",
+   "lhs": 110.0,
+   "rhs": 110.0,
+   "passed": true
+  },
+  {
+   "equation": "amount_due == total + previous_unpaid_balance",
+   "lhs": 610.0,
+   "rhs": 610.0,
+   "passed": true
+  },
+  {
+   "equation": "tax_total / subtotal ∈ [0, 0.3]",
+   "lhs": 0.1,
+   "rhs": "[0, 0.3]",
+   "passed": true
+  },
+  {
+   "equation": "len(items) == sum_items_count",
+   "lhs": 3,
+   "rhs": 3,
+   "passed": true
+  }
+ ],
+ "kie_meta": {
+  "attempted": true,
+  "succeeded": true,
+  "stage": "completed",
+  "error_code": "",
+  "error_message": "",
+  "confidence_avg": 1.0,
+  "items_count": 3,
+  "items_source": "n/a",
+  "kie_model_load_ms": 58306,
+  "kie_infer_ms": 27351,
+  "kie_wall_ms": 27351,
+  "ocr_text_length": 0,
+  "engine": "qwen2.5-vl",
+  "kie_query_fields_requested": [],
+  "kie_query_fields_count": 0,
+  "kie_pages_requested": "1",
+  "kie_pages_processed": [
+   1
+  ],
+  "kie_pages_truncated": false,
+  "kie_multipage_merge": false,
+  "resolved_document_type": "invoice",
+  "kie_confidence_mean": null
+ },
+ "view": {
+  "pages": [
+   {
+    "page_num": 1,
+    "width": 1173.0,
+    "height": 1515.0,
+    "elements": [
+     {
+      "id": "p1_e12",
+      "kind": "header",
+      "polygon": [
+       971.0,
+       77.0,
+       1102.0,
+       77.0,
+       1102.0,
+       105.0,
+       971.0,
+       105.0
+      ],
+      "reading_order": 0,
+      "source": "pp_structure_v3",
+      "processing_status": "no_ocr",
+      "payload": {
+       "text": "INVOICE",
+       "confidence": 0.608423113822937
+      }
+     },
+     {
+      "id": "p1_e0",
+      "kind": "paragraph_title",
+      "polygon": [
+       75.0,
+       91.0,
+       317.0,
+       91.0,
+       317.0,
+       118.0,
+       75.0,
+       118.0
+      ],
+      "reading_order": 1,
+      "source": "pp_structure_v3",
+      "processing_status": "no_ocr",
+      "payload": {
+       "text": "CONTOSO LTD.",
+       "confidence": 0.49098876118659973
+      }
+     },
+     {
+      "id": "p1_e5",
+      "kind": "paragraph",
+      "polygon": [
+       678.0,
+       192.0,
+       1105.0,
+       192.0,
+       1105.0,
+       354.0,
+       678.0,
+       354.0
+      ],
+      "reading_order": 6,
+      "source": "pp_structure_v3",
+      "processing_status": "no_ocr",
+      "payload": {
+       "text": "INVOICE: INV-100 INVOICE DATE: 11/15/2019 DUE DATE: 12/15/2019 CUSTOMER NAME:MICROSOFT CORPORATION SERVICE PERIOD:10/14/2019-11/14/2019 CUSTOMER ID: CID-12345",
+       "confidence": 0.9646070599555969
+      }
+     },
+     {
+      "id": "p1_e1",
+      "kind": "paragraph",
+      "polygon": [
+       74.0,
+       194.0,
+       289.0,
+       194.0,
+       289.0,
+       270.0,
+       74.0,
+       270.0
+      ],
+      "reading_order": 2,
+      "source": "pp_structure_v3",
+      "processing_status": "no_ocr",
+      "payload": {
+       "text": "Contoso Headquarters 123 456 th St New York, NY, 10001",
+       "confidence": 0.9421817660331726
+      }
+     },
+     {
+      "id": "p1_e2",
+      "kind": "paragraph",
+      "polygon": [
+       74.0,
+       363.0,
+       276.0,
+       363.0,
+       276.0,
+       439.0,
+       74.0,
+       439.0
+      ],
+      "reading_order": 3,
+      "source": "pp_structure_v3",
+      "processing_status": "no_ocr",
+      "payload": {
+       "text": "Microsoft Corp 123 Other St, Redmond WA, 98052",
+       "confidence": 0.9547550678253174
+      }
+     },
+     {
+      "id": "p1_e3",
+      "kind": "paragraph",
+      "polygon": [
+       73.0,
+       489.0,
+       276.0,
+       489.0,
+       276.0,
+       594.0,
+       73.0,
+       594.0
+      ],
+      "reading_order": 4,
+      "source": "pp_structure_v3",
+      "processing_status": "no_ocr",
+      "payload": {
+       "text": "BILL TO:Microsoft Finance 123 Bill St,Redmond WA, 98052",
+       "confidence": 0.9051932692527771
+      }
+     },
+     {
+      "id": "p1_e4",
+      "kind": "paragraph",
+      "polygon": [
+       455.0,
+       489.0,
+       656.0,
+       489.0,
+       656.0,
+       594.0,
+       455.0,
+       594.0
+      ],
+      "reading_order": 5,
+      "source": "pp_structure_v3",
+      "processing_status": "no_ocr",
+      "payload": {
+       "text": "SHIP TO:Microsoft Delivery 123 Ship St,Redmond WA,98052",
+       "confidence": 0.8628709316253662
+      }
+     },
+     {
+      "id": "p1_e6",
+      "kind": "paragraph",
+      "polygon": [
+       852.0,
+       489.0,
+       1053.0,
+       489.0,
+       1053.0,
+       593.0,
+       852.0,
+       593.0
+      ],
+      "reading_order": 7,
+      "source": "pp_structure_v3",
+      "processing_status": "no_ocr",
+      "payload": {
+       "text": "SERVICE ADDRESS:Microsoft Services 123 Service St,Redmond WA, 98052",
+       "confidence": 0.8656020760536194
+      }
+     },
+     {
+      "id": "p1_e7",
+      "kind": "table",
+      "polygon": [
+       67.0,
+       630.0,
+       1103.0,
+       630.0,
+       1103.0,
+       706.0,
+       67.0,
+       706.0
+      ],
+      "reading_order": 9,
+      "source": "pp_structure_v3",
+      "processing_status": "skip_table",
+      "payload": {
+       "text": "<html><body><table><tbody><tr><td>SALESPERSON</td><td>P.O.NUMBER</td><td>REQUISITIONER</td><td>SHIPPED VIA</td><td>F.O.B.POINT</td><td>TERMS</td></tr><tr><td></td><td>PO-3333</td><td></td><td></td><td></td><td></td></tr></tbody></table></body></html>",
+       "confidence": 0.9664783477783203,
+       "html": "<html><body><table><tr><td>DATE</td><td>ITEM CODE</td><td>DESCRIPTION</td><td>QTY</td><td>UM</td><td>PRICE</td><td>TAX</td><td>AMOUNT</td></tr><tr><td>3/4/2021</td><td>A123</td><td>Consulting Services</td><td>2</td><td>hours</td><td>$30.00</td><td>$6.00</td><td>$60.00</td></tr><tr><td>3/5/2021</td><td>B456</td><td>Document Fee</td><td>3</td><td></td><td>$10.00</td><td>$3.00</td><td>$30.00</td></tr><tr><td>3/6/2021</td><td>C789</td><td>Printing Fee</td><td>10</td><td>pages</td><td>$1.00</td><td>$1.00</td><td>$10.00</td></tr></table></body></html>"
+      }
+     },
+     {
+      "id": "p1_e8",
+      "kind": "table",
+      "polygon": [
+       66.0,
+       734.0,
+       1104.0,
+       734.0,
+       1104.0,
+       898.0,
+       66.0,
+       898.0
+      ],
+      "reading_order": 11,
+      "source": "pp_structure_v3",
+      "processing_status": "skip_table",
+      "payload": {
+       "text": "<html><body><table><tr><td>DATE</td><td>ITEM CODE</td><td>DESCRIPTION</td><td>QTY</td><td>UM</td><td>PRICE</td><td>TAX</td><td>AMOUNT</td></tr><tr><td>3/4/2021</td><td>A 123</td><td>Consulting Services</td><td>2</td><td>hours</td><td>$30.00</td><td>$6.00</td><td>$60.00</td></tr><tr><td>3/5/2021</td><td>B 456</td><td>Document Fee</td><td>3</td><td></td><td>$10.00</td><td>$3.00</td><td>$30.00</td></tr><tr><td>3/6/2021</td><td>C 789</td><td>Printing Fee</td><td>10</td><td>pages</td><td>$1.00</td><td>$1.00</td><td>$10.00</td></tr></table></body></html>",
+       "confidence": 0.9758740067481995,
+       "html": "<html><body><table><tbody><tr><td>SALESPERSON</td><td>P.O.NUMBER</td><td>REQUISITIONER</td><td>SHIPPED VIA</td><td>F.O.B.POINT</td><td>TERMS</td></tr><tr><td></td><td>PO-3333</td><td></td><td></td><td></td><td></td></tr></tbody></table></body></html>"
+      }
+     },
+     {
+      "id": "p1_e9",
+      "kind": "paragraph",
+      "polygon": [
+       658.0,
+       939.0,
+       1105.0,
+       939.0,
+       1105.0,
+       1144.0,
+       658.0,
+       1144.0
+      ],
+      "reading_order": 8,
+      "source": "pp_structure_v3",
+      "processing_status": "no_ocr",
+      "payload": {
+       "text": "SUBTOTAL $100.00 SALES TAX $10.00 TOTAL $110.00 PREVIOUS UNPAID BALANCE $500.00 AMOUNT DUE $610.00",
+       "confidence": 0.7456623315811157
+      }
+     },
+     {
+      "id": "p1_e10",
+      "kind": "paragraph",
+      "polygon": [
+       427.0,
+       1177.0,
+       740.0,
+       1177.0,
+       740.0,
+       1196.0,
+       427.0,
+       1196.0
+      ],
+      "reading_order": 9,
+      "source": "pp_structure_v3",
+      "processing_status": "no_ocr",
+      "payload": {
+       "text": "THANK YOU FOR YOUR BUSINESS!",
+       "confidence": 0.5131441950798035
+      }
+     },
+     {
+      "id": "p1_e11",
+      "kind": "paragraph",
+      "polygon": [
+       74.0,
+       1262.0,
+       272.0,
+       1262.0,
+       272.0,
+       1368.0,
+       74.0,
+       1368.0
+      ],
+      "reading_order": 10,
+      "source": "pp_structure_v3",
+      "processing_status": "no_ocr",
+      "payload": {
+       "text": "REMIT TO: Contoso Billing 123 Remit St New York, NY, 10001",
+       "confidence": 0.9563350677490234
+      }
+     }
+    ],
+    "content": "INVOICE\nCONTOSO LTD.\nINVOICE: INV-100 INVOICE DATE: 11/15/2019 DUE DATE: 12/15/2019 CUSTOMER NAME:MICROSOFT CORPORATION SERVICE PERIOD:10/14/2019-11/14/2019 CUSTOMER ID: CID-12345\nContoso Headquarters 123 456 th St New York, NY, 10001\nMicrosoft Corp 123 Other St, Redmond WA, 98052\nBILL TO:Microsoft Finance 123 Bill St,Redmond WA, 98052\nSHIP TO:Microsoft Delivery 123 Ship St,Redmond WA,98052\nSERVICE ADDRESS:Microsoft Services 123 Service St,Redmond WA, 98052\n<html><body><table><tbody><tr><td>SALESPERSON</td><td>P.O.NUMBER</td><td>REQUISITIONER</td><td>SHIPPED VIA</td><td>F.O.B.POINT</td><td>TERMS</td></tr><tr><td></td><td>PO-3333</td><td></td><td></td><td></td><td></td></tr></tbody></table></body></html>\n<html><body><table><tr><td>DATE</td><td>ITEM CODE</td><td>DESCRIPTION</td><td>QTY</td><td>UM</td><td>PRICE</td><td>TAX</td><td>AMOUNT</td></tr><tr><td>3/4/2021</td><td>A 123</td><td>Consulting Services</td><td>2</td><td>hours</td><td>$30.00</td><td>$6.00</td><td>$60.00</td></tr><tr><td>3/5/2021</td><td>B 456</td><td>Document Fee</td><td>3</td><td></td><td>$10.00</td><td>$3.00</td><td>$30.00</td></tr><tr><td>3/6/2021</td><td>C 789</td><td>Printing Fee</td><td>10</td><td>pages</td><td>$1.00</td><td>$1.00</td><td>$10.00</td></tr></table></body></html>\nSUBTOTAL $100.00 SALES TAX $10.00 TOTAL $110.00 PREVIOUS UNPAID BALANCE $500.00 AMOUNT DUE $610.00\nTHANK YOU FOR YOUR BUSINESS!\nREMIT TO: Contoso Billing 123 Remit St New York, NY, 10001",
+    "selection_marks": [],
+    "words": []
+   }
+  ],
+  "paragraphs": [
+   {
+    "id": "p1_e5",
+    "kind": "paragraph",
+    "polygon": [
+     678.0,
+     192.0,
+     1105.0,
+     192.0,
+     1105.0,
+     354.0,
+     678.0,
+     354.0
+    ],
+    "reading_order": 6,
+    "source": "pp_structure_v3",
+    "processing_status": "no_ocr",
+    "payload": {
+     "text": "INVOICE: INV-100 INVOICE DATE: 11/15/2019 DUE DATE: 12/15/2019 CUSTOMER NAME:MICROSOFT CORPORATION SERVICE PERIOD:10/14/2019-11/14/2019 CUSTOMER ID: CID-12345",
+     "confidence": 0.9646070599555969
+    }
+   },
+   {
+    "id": "p1_e1",
+    "kind": "paragraph",
+    "polygon": [
+     74.0,
+     194.0,
+     289.0,
+     194.0,
+     289.0,
+     270.0,
+     74.0,
+     270.0
+    ],
+    "reading_order": 2,
+    "source": "pp_structure_v3",
+    "processing_status": "no_ocr",
+    "payload": {
+     "text": "Contoso Headquarters 123 456 th St New York, NY, 10001",
+     "confidence": 0.9421817660331726
+    }
+   },
+   {
+    "id": "p1_e2",
+    "kind": "paragraph",
+    "polygon": [
+     74.0,
+     363.0,
+     276.0,
+     363.0,
+     276.0,
+     439.0,
+     74.0,
+     439.0
+    ],
+    "reading_order": 3,
+    "source": "pp_structure_v3",
+    "processing_status": "no_ocr",
+    "payload": {
+     "text": "Microsoft Corp 123 Other St, Redmond WA, 98052",
+     "confidence": 0.9547550678253174
+    }
+   },
+   {
+    "id": "p1_e3",
+    "kind": "paragraph",
+    "polygon": [
+     73.0,
+     489.0,
+     276.0,
+     489.0,
+     276.0,
+     594.0,
+     73.0,
+     594.0
+    ],
+    "reading_order": 4,
+    "source": "pp_structure_v3",
+    "processing_status": "no_ocr",
+    "payload": {
+     "text": "BILL TO:Microsoft Finance 123 Bill St,Redmond WA, 98052",
+     "confidence": 0.9051932692527771
+    }
+   },
+   {
+    "id": "p1_e4",
+    "kind": "paragraph",
+    "polygon": [
+     455.0,
+     489.0,
+     656.0,
+     489.0,
+     656.0,
+     594.0,
+     455.0,
+     594.0
+    ],
+    "reading_order": 5,
+    "source": "pp_structure_v3",
+    "processing_status": "no_ocr",
+    "payload": {
+     "text": "SHIP TO:Microsoft Delivery 123 Ship St,Redmond WA,98052",
+     "confidence": 0.8628709316253662
+    }
+   },
+   {
+    "id": "p1_e6",
+    "kind": "paragraph",
+    "polygon": [
+     852.0,
+     489.0,
+     1053.0,
+     489.0,
+     1053.0,
+     593.0,
+     852.0,
+     593.0
+    ],
+    "reading_order": 7,
+    "source": "pp_structure_v3",
+    "processing_status": "no_ocr",
+    "payload": {
+     "text": "SERVICE ADDRESS:Microsoft Services 123 Service St,Redmond WA, 98052",
+     "confidence": 0.8656020760536194
+    }
+   },
+   {
+    "id": "p1_e9",
+    "kind": "paragraph",
+    "polygon": [
+     658.0,
+     939.0,
+     1105.0,
+     939.0,
+     1105.0,
+     1144.0,
+     658.0,
+     1144.0
+    ],
+    "reading_order": 8,
+    "source": "pp_structure_v3",
+    "processing_status": "no_ocr",
+    "payload": {
+     "text": "SUBTOTAL $100.00 SALES TAX $10.00 TOTAL $110.00 PREVIOUS UNPAID BALANCE $500.00 AMOUNT DUE $610.00",
+     "confidence": 0.7456623315811157
+    }
+   },
+   {
+    "id": "p1_e10",
+    "kind": "paragraph",
+    "polygon": [
+     427.0,
+     1177.0,
+     740.0,
+     1177.0,
+     740.0,
+     1196.0,
+     427.0,
+     1196.0
+    ],
+    "reading_order": 9,
+    "source": "pp_structure_v3",
+    "processing_status": "no_ocr",
+    "payload": {
+     "text": "THANK YOU FOR YOUR BUSINESS!",
+     "confidence": 0.5131441950798035
+    }
+   },
+   {
+    "id": "p1_e11",
+    "kind": "paragraph",
+    "polygon": [
+     74.0,
+     1262.0,
+     272.0,
+     1262.0,
+     272.0,
+     1368.0,
+     74.0,
+     1368.0
+    ],
+    "reading_order": 10,
+    "source": "pp_structure_v3",
+    "processing_status": "no_ocr",
+    "payload": {
+     "text": "REMIT TO: Contoso Billing 123 Remit St New York, NY, 10001",
+     "confidence": 0.9563350677490234
+    }
+   }
+  ],
+  "tables": [
+   {
+    "id": "p1_e7",
+    "kind": "table",
+    "polygon": [
+     67.0,
+     630.0,
+     1103.0,
+     630.0,
+     1103.0,
+     706.0,
+     67.0,
+     706.0
+    ],
+    "reading_order": 9,
+    "source": "pp_structure_v3",
+    "processing_status": "skip_table",
+    "payload": {
+     "text": "<html><body><table><tbody><tr><td>SALESPERSON</td><td>P.O.NUMBER</td><td>REQUISITIONER</td><td>SHIPPED VIA</td><td>F.O.B.POINT</td><td>TERMS</td></tr><tr><td></td><td>PO-3333</td><td></td><td></td><td></td><td></td></tr></tbody></table></body></html>",
+     "confidence": 0.9664783477783203,
+     "html": "<html><body><table><tr><td>DATE</td><td>ITEM CODE</td><td>DESCRIPTION</td><td>QTY</td><td>UM</td><td>PRICE</td><td>TAX</td><td>AMOUNT</td></tr><tr><td>3/4/2021</td><td>A123</td><td>Consulting Services</td><td>2</td><td>hours</td><td>$30.00</td><td>$6.00</td><td>$60.00</td></tr><tr><td>3/5/2021</td><td>B456</td><td>Document Fee</td><td>3</td><td></td><td>$10.00</td><td>$3.00</td><td>$30.00</td></tr><tr><td>3/6/2021</td><td>C789</td><td>Printing Fee</td><td>10</td><td>pages</td><td>$1.00</td><td>$1.00</td><td>$10.00</td></tr></table></body></html>"
+    }
+   },
+   {
+    "id": "p1_e8",
+    "kind": "table",
+    "polygon": [
+     66.0,
+     734.0,
+     1104.0,
+     734.0,
+     1104.0,
+     898.0,
+     66.0,
+     898.0
+    ],
+    "reading_order": 11,
+    "source": "pp_structure_v3",
+    "processing_status": "skip_table",
+    "payload": {
+     "text": "<html><body><table><tr><td>DATE</td><td>ITEM CODE</td><td>DESCRIPTION</td><td>QTY</td><td>UM</td><td>PRICE</td><td>TAX</td><td>AMOUNT</td></tr><tr><td>3/4/2021</td><td>A 123</td><td>Consulting Services</td><td>2</td><td>hours</td><td>$30.00</td><td>$6.00</td><td>$60.00</td></tr><tr><td>3/5/2021</td><td>B 456</td><td>Document Fee</td><td>3</td><td></td><td>$10.00</td><td>$3.00</td><td>$30.00</td></tr><tr><td>3/6/2021</td><td>C 789</td><td>Printing Fee</td><td>10</td><td>pages</td><td>$1.00</td><td>$1.00</td><td>$10.00</td></tr></table></body></html>",
+     "confidence": 0.9758740067481995,
+     "html": "<html><body><table><tbody><tr><td>SALESPERSON</td><td>P.O.NUMBER</td><td>REQUISITIONER</td><td>SHIPPED VIA</td><td>F.O.B.POINT</td><td>TERMS</td></tr><tr><td></td><td>PO-3333</td><td></td><td></td><td></td><td></td></tr></tbody></table></body></html>"
+    }
+   }
+  ],
+  "figures": [],
+  "formulas": [],
+  "seals": [],
+  "fields": {
+   "invoice_number": "INV-100",
+   "invoice_date": "11/15/2019",
+   "due_date": "12/15/2019",
+   "seller_name": "Contoso Ltd.",
+   "seller_address": "Contoso Headquarters\n123 456th St\nNew York, NY, 10001",
+   "seller_tax_id": "not_present",
+   "buyer_name": "Microsoft Corporation",
+   "buyer_address": "Microsoft Delivery\n123 Ship St,\nRedmond WA, 98052",
+   "buyer_tax_id": "CID-12345",
+   "currency": "USD",
+   "subtotal": "100.00",
+   "tax_total": "10.00",
+   "total": "110.00",
+   "amount_due": "610.00",
+   "payment_terms": "not present",
+   "purchase_order": "PO-3333",
+   "previous_unpaid_balance": "500.00",
+   "remittance_address": "Contoso Billing\n123 Remit St\nNew York, NY, 10001",
+   "billing_address": "Microsoft Finance\n123 Bill St,\nRedmond WA, 98052",
+   "shipping_address": "Microsoft Delivery\n123 Ship St,\nRedmond WA, 98052",
+   "service_address": "Microsoft Services\n123 Service St,\nRedmond WA, 98052",
+   "service_start_date": "10/14/2019",
+   "service_end_date": "11/14/2019",
+   "items": [
+    {
+     "description": "Consulting Services",
+     "quantity": "2",
+     "unit": "hours",
+     "unit_price": "$30.00",
+     "tax": "$6.00",
+     "amount": "$60.00",
+     "product_code": "A123",
+     "item_date": "3/4/2021"
+    },
+    {
+     "description": "Document Fee",
+     "quantity": "3",
+     "unit": "",
+     "unit_price": "$10.00",
+     "tax": "$3.00",
+     "amount": "$30.00",
+     "product_code": "B456",
+     "item_date": "3/5/2021"
+    },
+    {
+     "description": "Printing Fee",
+     "quantity": "10",
+     "unit": "pages",
+     "unit_price": "$1.00",
+     "tax": "$1.00",
+     "amount": "$10.00",
+     "product_code": "C789",
+     "item_date": "3/6/2021"
+    }
+   ]
+  },
+  "sections": [],
+  "styles": [],
+  "fields_v2": {
+   "schema_version": 2,
+   "doc_type": "invoice",
+   "fields": {
+    "invoice_number": {
+     "value": "INV-100",
+     "confidence": null,
+     "presence": "present",
+     "bbox": {
+      "spans": [],
+      "regions": [
+       {
+        "pageNumber": 1,
+        "polygon": [
+         678.0,
+         192.0,
+         1105.0,
+         192.0,
+         1105.0,
+         354.0,
+         678.0,
+         354.0
+        ]
+       }
+      ]
+     }
+    },
+    "invoice_date": {
+     "value": "11/15/2019",
+     "confidence": null,
+     "presence": "present",
+     "bbox": {
+      "spans": [],
+      "regions": [
+       {
+        "pageNumber": 1,
+        "polygon": [
+         678.0,
+         192.0,
+         1105.0,
+         192.0,
+         1105.0,
+         354.0,
+         678.0,
+         354.0
+        ]
+       }
+      ]
+     }
+    },
+    "due_date": {
+     "value": "12/15/2019",
+     "confidence": null,
+     "presence": "present",
+     "bbox": {
+      "spans": [],
+      "regions": [
+       {
+        "pageNumber": 1,
+        "polygon": [
+         678.0,
+         192.0,
+         1105.0,
+         192.0,
+         1105.0,
+         354.0,
+         678.0,
+         354.0
+        ]
+       }
+      ]
+     }
+    },
+    "seller_name": {
+     "value": "Contoso Ltd.",
+     "confidence": null,
+     "presence": "present",
+     "bbox": {
+      "spans": [],
+      "regions": [
+       {
+        "pageNumber": 1,
+        "polygon": [
+         75.0,
+         91.0,
+         317.0,
+         91.0,
+         317.0,
+         118.0,
+         75.0,
+         118.0
+        ]
+       }
+      ]
+     }
+    },
+    "seller_address": {
+     "value": "Contoso Headquarters\n123 456th St\nNew York, NY, 10001",
+     "confidence": null,
+     "presence": "present",
+     "bbox": null
+    },
+    "seller_tax_id": {
+     "value": "",
+     "confidence": null,
+     "presence": "not_present",
+     "bbox": null
+    },
+    "buyer_name": {
+     "value": "Microsoft Corporation",
+     "confidence": null,
+     "presence": "present",
+     "bbox": {
+      "spans": [],
+      "regions": [
+       {
+        "pageNumber": 1,
+        "polygon": [
+         678.0,
+         192.0,
+         1105.0,
+         192.0,
+         1105.0,
+         354.0,
+         678.0,
+         354.0
+        ]
+       }
+      ]
+     }
+    },
+    "buyer_address": {
+     "value": "Microsoft Delivery\n123 Ship St,\nRedmond WA, 98052",
+     "confidence": null,
+     "presence": "present",
+     "bbox": null
+    },
+    "buyer_tax_id": {
+     "value": "CID-12345",
+     "confidence": null,
+     "presence": "present",
+     "bbox": {
+      "spans": [],
+      "regions": [
+       {
+        "pageNumber": 1,
+        "polygon": [
+         678.0,
+         192.0,
+         1105.0,
+         192.0,
+         1105.0,
+         354.0,
+         678.0,
+         354.0
+        ]
+       }
+      ]
+     }
+    },
+    "currency": {
+     "value": "USD",
+     "confidence": null,
+     "presence": "present",
+     "bbox": null
+    },
+    "subtotal": {
+     "value": "100.00",
+     "confidence": null,
+     "presence": "present",
+     "bbox": {
+      "spans": [],
+      "regions": [
+       {
+        "pageNumber": 1,
+        "polygon": [
+         658.0,
+         939.0,
+         1105.0,
+         939.0,
+         1105.0,
+         1144.0,
+         658.0,
+         1144.0
+        ]
+       }
+      ]
+     }
+    },
+    "tax_total": {
+     "value": "10.00",
+     "confidence": null,
+     "presence": "present",
+     "bbox": {
+      "spans": [],
+      "regions": [
+       {
+        "pageNumber": 1,
+        "polygon": [
+         66.0,
+         734.0,
+         1104.0,
+         734.0,
+         1104.0,
+         898.0,
+         66.0,
+         898.0
+        ]
+       }
+      ]
+     }
+    },
+    "total": {
+     "value": "110.00",
+     "confidence": null,
+     "presence": "present",
+     "bbox": {
+      "spans": [],
+      "regions": [
+       {
+        "pageNumber": 1,
+        "polygon": [
+         658.0,
+         939.0,
+         1105.0,
+         939.0,
+         1105.0,
+         1144.0,
+         658.0,
+         1144.0
+        ]
+       }
+      ]
+     }
+    },
+    "amount_due": {
+     "value": "610.00",
+     "confidence": null,
+     "presence": "present",
+     "bbox": {
+      "spans": [],
+      "regions": [
+       {
+        "pageNumber": 1,
+        "polygon": [
+         658.0,
+         939.0,
+         1105.0,
+         939.0,
+         1105.0,
+         1144.0,
+         658.0,
+         1144.0
+        ]
+       }
+      ]
+     }
+    },
+    "payment_terms": {
+     "value": "",
+     "confidence": null,
+     "presence": "not_present",
+     "bbox": null
+    },
+    "purchase_order": {
+     "value": "PO-3333",
+     "confidence": null,
+     "presence": "present",
+     "bbox": {
+      "spans": [],
+      "regions": [
+       {
+        "pageNumber": 1,
+        "polygon": [
+         67.0,
+         630.0,
+         1103.0,
+         630.0,
+         1103.0,
+         706.0,
+         67.0,
+         706.0
+        ]
+       }
+      ]
+     }
+    },
+    "previous_unpaid_balance": {
+     "value": "500.00",
+     "confidence": null,
+     "presence": "present",
+     "bbox": {
+      "spans": [],
+      "regions": [
+       {
+        "pageNumber": 1,
+        "polygon": [
+         658.0,
+         939.0,
+         1105.0,
+         939.0,
+         1105.0,
+         1144.0,
+         658.0,
+         1144.0
+        ]
+       }
+      ]
+     }
+    },
+    "remittance_address": {
+     "value": "Contoso Billing\n123 Remit St\nNew York, NY, 10001",
+     "confidence": null,
+     "presence": "present",
+     "bbox": {
+      "spans": [],
+      "regions": [
+       {
+        "pageNumber": 1,
+        "polygon": [
+         74.0,
+         1262.0,
+         272.0,
+         1262.0,
+         272.0,
+         1368.0,
+         74.0,
+         1368.0
+        ]
+       }
+      ]
+     }
+    },
+    "billing_address": {
+     "value": "Microsoft Finance\n123 Bill St,\nRedmond WA, 98052",
+     "confidence": null,
+     "presence": "present",
+     "bbox": null
+    },
+    "shipping_address": {
+     "value": "Microsoft Delivery\n123 Ship St,\nRedmond WA, 98052",
+     "confidence": null,
+     "presence": "present",
+     "bbox": null
+    },
+    "service_address": {
+     "value": "Microsoft Services\n123 Service St,\nRedmond WA, 98052",
+     "confidence": null,
+     "presence": "present",
+     "bbox": null
+    },
+    "service_start_date": {
+     "value": "10/14/2019",
+     "confidence": null,
+     "presence": "present",
+     "bbox": {
+      "spans": [],
+      "regions": [
+       {
+        "pageNumber": 1,
+        "polygon": [
+         678.0,
+         192.0,
+         1105.0,
+         192.0,
+         1105.0,
+         354.0,
+         678.0,
+         354.0
+        ]
+       }
+      ]
+     }
+    },
+    "service_end_date": {
+     "value": "11/14/2019",
+     "confidence": null,
+     "presence": "present",
+     "bbox": {
+      "spans": [],
+      "regions": [
+       {
+        "pageNumber": 1,
+        "polygon": [
+         678.0,
+         192.0,
+         1105.0,
+         192.0,
+         1105.0,
+         354.0,
+         678.0,
+         354.0
+        ]
+       }
+      ]
+     }
+    },
+    "items": {
+     "value": [
+      {
+       "description": {
+        "value": "Consulting Services",
+        "confidence": null,
+        "presence": "present"
+       },
+       "quantity": {
+        "value": "2",
+        "confidence": null,
+        "presence": "present"
+       },
+       "unit": {
+        "value": "hours",
+        "confidence": null,
+        "presence": "present"
+       },
+       "unit_price": {
+        "value": "$30.00",
+        "confidence": null,
+        "presence": "present"
+       },
+       "tax": {
+        "value": "$6.00",
+        "confidence": null,
+        "presence": "present"
+       },
+       "amount": {
+        "value": "$60.00",
+        "confidence": null,
+        "presence": "present"
+       },
+       "product_code": {
+        "value": "A123",
+        "confidence": null,
+        "presence": "present"
+       },
+       "item_date": {
+        "value": "3/4/2021",
+        "confidence": null,
+        "presence": "present"
+       }
+      },
+      {
+       "description": {
+        "value": "Document Fee",
+        "confidence": null,
+        "presence": "present"
+       },
+       "quantity": {
+        "value": "3",
+        "confidence": null,
+        "presence": "present"
+       },
+       "unit": {
+        "value": "",
+        "confidence": null,
+        "presence": "not_present"
+       },
+       "unit_price": {
+        "value": "$10.00",
+        "confidence": null,
+        "presence": "present"
+       },
+       "tax": {
+        "value": "$3.00",
+        "confidence": null,
+        "presence": "present"
+       },
+       "amount": {
+        "value": "$30.00",
+        "confidence": null,
+        "presence": "present"
+       },
+       "product_code": {
+        "value": "B456",
+        "confidence": null,
+        "presence": "present"
+       },
+       "item_date": {
+        "value": "3/5/2021",
+        "confidence": null,
+        "presence": "present"
+       }
+      },
+      {
+       "description": {
+        "value": "Printing Fee",
+        "confidence": null,
+        "presence": "present"
+       },
+       "quantity": {
+        "value": "10",
+        "confidence": null,
+        "presence": "present"
+       },
+       "unit": {
+        "value": "pages",
+        "confidence": null,
+        "presence": "present"
+       },
+       "unit_price": {
+        "value": "$1.00",
+        "confidence": null,
+        "presence": "present"
+       },
+       "tax": {
+        "value": "$1.00",
+        "confidence": null,
+        "presence": "present"
+       },
+       "amount": {
+        "value": "$10.00",
+        "confidence": null,
+        "presence": "present"
+       },
+       "product_code": {
+        "value": "C789",
+        "confidence": null,
+        "presence": "present"
+       },
+       "item_date": {
+        "value": "3/6/2021",
+        "confidence": null,
+        "presence": "present"
+       }
+      }
+     ],
+     "confidence": null,
+     "presence": "present",
+     "bbox": null
+    }
+   }
+  },
+  "fields_v2_stats": {
+   "backfilled": 15,
+   "span_channel": 0,
+   "polygon_channel": 15,
+   "unmatched": 6
+  }
+ },
+ "quality": {
+  "processing_time_ms": 28340,
+  "text_blocks_total": 11,
+  "text_blocks_no_ocr": 11,
+  "table_blocks_total": 2,
+  "figure_blocks_total": 0,
+  "formula_blocks_total": 0,
+  "formula_blocks_recognized": 0,
+  "formula_count": 0,
+  "seal_count": 0,
+  "avg_layout_confidence": 0.8008876036513936,
+  "engines_used": [
+   "doc_preprocessor",
+   "pp_structure_v3"
+  ],
+  "table_backfill": {
+   "enabled": true,
+   "pages_judged": 0,
+   "pages_text_layer_trusted": 0,
+   "pages_skipped_preprocessed": 0,
+   "cells_candidates": 0,
+   "cells_confirmed": 0,
+   "cells_backfilled": 0,
+   "cells_mismatch": 0,
+   "backfill_rate": 0.0,
+   "mismatch_rate": 0.0,
+   "mismatch_details": [],
+   "mismatch_details_truncated": 0,
+   "page_verdicts": [],
+   "align_reason_counts": {
+    "value_match": 0,
+    "geometric": 0,
+    "cluster": 0,
+    "sanity_reject": 0,
+    "no_aligned_line": 0,
+    "crossing": 0,
+    "multi_line": 0,
+    "shape_mismatch": 0,
+    "band_range_incomplete": 0
+   }
+  },
+  "figure_count": 0,
+  "figure_cropped_count": 0,
+  "figure_integrity_warning_count": 0,
+  "formula_attempted": false,
+  "formula_stage": "",
+  "formula_error_level": "none",
+  "formula_error_code": "",
+  "formula_error_message": "",
+  "formula_blocks_failed": 0,
+  "formula_recognition_rate": 0.0,
+  "seal_attempted": false,
+  "seal_stage": "",
+  "seal_error_level": "none",
+  "seal_error_code": "",
+  "seal_error_message": "",
+  "seal_blocks_total": 0,
+  "seal_blocks_recognized": 0,
+  "seal_recognition_rate": 0.0,
+  "kie_attempted": true,
+  "kie_stage": "completed",
+  "kie_error_code": "",
+  "kie_error_message": "",
+  "kie_fields_count": 24,
+  "kie_production_hit": true,
+  "kie_production_reason": "production_hit",
+  "kie_production_keys": [
+   "invoice_number",
+   "total",
+   "seller_name",
+   "invoice_date"
+  ],
+  "kie_id_card_precision_hit": true,
+  "kie_id_card_precision_reason": "not_id_card",
+  "kie_items_count": 3,
+  "kie_confidence_avg": 1.0,
+  "kie_confidence_source": "qwen2.5-vl",
+  "kie_model_load_ms": 58306,
+  "kie_items_source": "n/a",
+  "kie_query_fields_requested": [],
+  "kie_query_fields_filled": [],
+  "kie_pages_requested": "1",
+  "kie_pages_processed": [
+   1
+  ]
+ },
+ "preprocessing": {
+  "input_size": {
+   "width": 1173.0,
+   "height": 1515.0
+  },
+  "output_size": {
+   "width": 1173.0,
+   "height": 1515.0
+  },
+  "use_doc_orientation_classify": true,
+  "use_doc_unwarping": false,
+  "angle_deg": 0.0,
+  "coordinate_space": "original"
+ }
+}

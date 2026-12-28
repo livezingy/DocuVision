@@ -29,6 +29,13 @@ Row source: the mapping result (``mapped_table_rows``, T2 stamp honored) —
 the same rows the MappedRows xlsx face carries, with identity columns
 ``batch_id`` / ``task_id`` / ``file_name`` prepended, so the T4
 same-source-same-value comparison lines up field by field.
+
+Single-task push (P-061): the task's KIE result is written too — ``kie_fields`` v1
+becomes one row in ``KIE_<doc_type>`` (columns = the base schema's scalar keys) and its
+line items become rows in ``LineItems``; KIE rows never share a worksheet with mapping
+rows (``_upsert_rows`` fails closed on a foreign header). The schema loader is injected
+by the caller (``routers/tasks_content.py`` passes ``kie.query_fields.load_base_schema``):
+services may not import across domains (``lint_services.py`` S1b, allowlist frozen at 0).
 """
 
 from __future__ import annotations
@@ -42,6 +49,10 @@ __all__ = [
     "SheetsNotConfiguredError",
     "build_sheets_rows",
     "build_task_sheets_rows",
+    "build_kie_field_rows",
+    "build_line_item_rows",
+    "kie_field_columns",
+    "unwrap_cell_value",
     "export_batch_to_sheets",
     "export_task_to_sheets",
     "push_task_to_sheets_summary",
@@ -50,6 +61,17 @@ __all__ = [
 # Identity columns always first; field columns follow in mapping-result order.
 _IDENTITY_COLUMNS = ("batch_id", "task_id", "file_name")
 DEFAULT_WORKSHEET = "MappedRows"
+# P-061 KIE faces: KIE_<doc_type> main sheet (one row per task) + LineItems.
+KIE_WORKSHEET_PREFIX = "KIE_"
+LINE_ITEMS_WORKSHEET = "LineItems"
+_KIE_IDENTITY_COLUMNS = ("task_id", "file_name")
+_LINE_ITEM_IDENTITY_COLUMNS = ("task_id", "file_name", "doc_type", "line_no")
+_KIE_NON_FIELD_KEYS = ("items", "output_format")  # schema keys that are not scalar fields
+# Column union of invoice items (8 keys) and receipt items (adds total_price).
+LINE_ITEM_COLUMNS = (
+    "description", "quantity", "unit", "unit_price", "tax", "amount",
+    "total_price", "product_code", "item_date",
+)
 
 # Per-call HTTPS cap (connect, read) seconds, via HTTPClient.set_timeout.
 # gspread 6.2.1 defaults to None = requests' unbounded wait; without this a
@@ -58,6 +80,8 @@ _GSPREAD_REQUEST_TIMEOUT_SECONDS = (10, 60)
 
 # Test seam: builds the gspread client from the credential file path.
 ClientBuilder = Callable[[str], Any]
+# Injected base-schema reader (kie.query_fields.load_base_schema at the router).
+SchemaLoader = Callable[[str], Dict[str, Any]]
 
 
 def build_sheets_rows(batch: BatchJob) -> Tuple[List[str], List[Dict[str, str]]]:
@@ -155,6 +179,83 @@ def build_task_sheets_rows(
     return header, rows
 
 
+def unwrap_cell_value(value: Any) -> Any:
+    """v1/v2 dual-form unwrap: ``{"value": ...}`` -> inner value, bare scalars pass
+    through. Same semantics as ``kie.field_merge._unwrap_value``, kept in-domain on
+    purpose (S1b: a batch -> kie import is an ERROR)."""
+    if isinstance(value, dict) and "value" in value:
+        return value["value"]
+    return value
+
+
+def _cell_text(value: Any) -> str:
+    """Scalar -> ``str``; None -> ``""``; a dict / list that survived the unwrap ->
+    ``""`` — a container literal never lands in a cell (P-061 AC8: no ``str(dict)``)."""
+    if value is None or isinstance(value, (dict, list)):
+        return ""
+    return str(value)
+
+
+def kie_field_columns(schema: Dict[str, Any]) -> List[str]:
+    """Base-schema scalar keys in schema order (``items`` / ``output_format`` dropped)."""
+    return [str(key) for key in schema if key not in _KIE_NON_FIELD_KEYS]
+
+
+def build_kie_field_rows(task_id: str, file_name: str, doc_type: str, fields: Dict[str, Any], columns: List[str]) -> Tuple[List[str], List[Dict[str, str]]]:
+    """(header, one row) for ``KIE_<doc_type>`` from ``kie_fields`` v1 — never
+    ``kie_fields_v2``: HITL corrections land in v1 only."""
+    header = list(_KIE_IDENTITY_COLUMNS) + list(columns)
+    row: Dict[str, str] = {"task_id": task_id, "file_name": file_name}
+    for col in columns:
+        row[col] = _cell_text(unwrap_cell_value(fields.get(col)))
+    return header, [row]
+
+
+def build_line_item_rows(task_id: str, file_name: str, doc_type: str, fields: Dict[str, Any]) -> Tuple[List[str], List[Dict[str, str]]]:
+    """(header, rows) for ``LineItems``: one row per ``kie_fields["items"]`` entry
+    (v2 object form ``{"value": rows}`` unwrapped first); no items -> no table."""
+    items = unwrap_cell_value(fields.get("items"))
+    if not isinstance(items, list):
+        return [], []
+    header = list(_LINE_ITEM_IDENTITY_COLUMNS) + list(LINE_ITEM_COLUMNS)
+    rows: List[Dict[str, str]] = []
+    for line_no, item in enumerate(items, start=1):
+        if isinstance(item, dict):
+            row: Dict[str, str] = {"task_id": task_id, "file_name": file_name, "doc_type": doc_type, "line_no": str(line_no)}
+            for col in LINE_ITEM_COLUMNS:
+                row[col] = _cell_text(unwrap_cell_value(item.get(col)))
+            rows.append(row)
+    return (header, rows) if rows else ([], [])
+
+
+def _kie_tables(task_id: str, file_name: str, result: Dict[str, Any], schema_loader: Optional[SchemaLoader]) -> Tuple[List[Tuple[str, List[str], List[Dict[str, str]]]], bool]:
+    """(tables, kie_attempted) for the single-task push: tables are ``(worksheet_name,
+    header, rows)`` in write order — ``KIE_<doc_type>`` (first letter upper-cased:
+    invoice -> KIE_Invoice) first, ``LineItems`` only when the task carries line items.
+    A ``raw_output``-only fallback or an unresolvable doc type / schema -> no tables."""
+    fields = result.get("kie_fields")
+    attempted = schema_loader is not None and isinstance(fields, dict)
+    if not attempted or not fields or set(fields) == {"raw_output"}:
+        return [], attempted
+    meta = result.get("kie_meta")
+    doc_type = str(meta.get("resolved_document_type") or "").strip() if isinstance(meta, dict) else ""
+    if not doc_type:
+        return [], True
+    try:
+        schema = schema_loader(doc_type)
+    except ValueError:  # unknown doc type / invalid schema -> nothing writable
+        return [], True
+    columns = kie_field_columns(schema) if isinstance(schema, dict) else []
+    if not columns:
+        return [], True
+    header, rows = build_kie_field_rows(task_id, file_name, doc_type, fields, columns)
+    tables: List[Tuple[str, List[str], List[Dict[str, str]]]] = [(f"{KIE_WORKSHEET_PREFIX}{doc_type[:1].upper()}{doc_type[1:]}", header, rows)]
+    li_header, li_rows = build_line_item_rows(task_id, file_name, doc_type, fields)
+    if li_rows:
+        tables.append((LINE_ITEMS_WORKSHEET, li_header, li_rows))
+    return tables, True
+
+
 def _open_client(builder: ClientBuilder, credentials_file: str) -> Any:
     """Build the gspread client; failures are sanitized so credential-file
     paths / contents can never surface in error text."""
@@ -203,7 +304,8 @@ def _upsert_rows(
     """Task-scoped upsert (AC2): existing rows whose ``task_id`` cell matches
     a task of this export are replaced (bottom-up deletion), the fresh rows
     are appended. Fresh/empty sheets get header+rows in one write. A foreign
-    header fails closed — never guess, never clobber."""
+    header fails closed — never guess, never clobber. ``replaced_tasks``
+    counts the tasks whose rows were actually replaced (0 if nothing matched)."""
     matrix = [[row[c] for c in header] for row in rows]
     existing = worksheet.get_all_values()
     existing_header = [str(c).strip() for c in existing[0]] if existing else []
@@ -219,21 +321,18 @@ def _upsert_rows(
 
     key_index = header.index("task_id")
     current_task_ids = {row["task_id"] for row in rows}
-    stale: List[int] = []  # 1-based sheet rows; data starts at 2
+    stale, replaced = [], set()  # stale = 1-based sheet rows; data starts at 2
     for sheet_index, sheet_row in enumerate(existing[1:], start=2):
-        cell = (
-            str(sheet_row[key_index]).strip()
-            if key_index < len(sheet_row)
-            else ""
-        )
+        cell = str(sheet_row[key_index]).strip() if key_index < len(sheet_row) else ""
         if cell in current_task_ids:
             stale.append(sheet_index)
+            replaced.add(cell)
     for sheet_index in sorted(stale, reverse=True):
         worksheet.delete_rows(sheet_index)
     worksheet.append_rows(matrix)
     return {
         "appended": len(matrix),
-        "replaced_tasks": len(current_task_ids),
+        "replaced_tasks": len(replaced),
         "created_header": False,
     }
 
@@ -284,13 +383,17 @@ def export_task_to_sheets(
     spreadsheet_id: str,
     worksheet_name: str = DEFAULT_WORKSHEET,
     client_builder: Optional[ClientBuilder] = None,
+    kie_schema_loader: Optional[SchemaLoader] = None,
 ) -> Dict[str, Any]:
-    """Upsert one task's mapping-result rows into the target worksheet (W3).
+    """Upsert one task's rows into the target spreadsheet (W3 + P-061).
 
-    Single-task form of ``export_batch_to_sheets``: same row mapping and
-    ``task_id``-scoped idempotent upsert, no batch.completed closure involved.
-    Credentials travel by parameter only and are never logged / returned /
-    embedded in errors. A task without mapping rows is a no-op (``skipped``).
+    Single-task form of ``export_batch_to_sheets``: mapping-result rows go to
+    ``worksheet_name`` (same row mapping and ``task_id``-scoped idempotent upsert);
+    the KIE result goes to ``KIE_<doc_type>`` (+ ``LineItems``) when ``kie_schema_loader``
+    is injected and the task carries ``kie_fields``. Each worksheet is upserted on its
+    own — a foreign header on any of them fails closed (an earlier worksheet may already
+    be written; a re-push heals it). Credentials travel by parameter only and are never
+    logged / returned / embedded in errors. Nothing writable -> no-op (``skipped``).
     """
     if not str(credentials_file or "").strip():
         raise RuntimeError("sheets export failed: no service-account credentials configured")
@@ -298,21 +401,32 @@ def export_task_to_sheets(
         raise RuntimeError("sheets export failed: no target spreadsheet configured")
 
     header, rows = build_task_sheets_rows(task_id, file_name, task_result)
-    if not header:
+    result_dict = task_result if isinstance(task_result, dict) else {}
+    kie_tables, kie_attempted = _kie_tables(task_id, file_name, result_dict, kie_schema_loader)
+    if not header and not kie_tables:
+        reasons = ["no mapping rows"] + (["no kie rows"] if kie_attempted else [])
         return {
             "task_id": task_id,
             "worksheet": worksheet_name,
             "appended": 0,
             "replaced_tasks": 0,
-            "skipped": "no mapping rows",
+            "skipped": ", ".join(reasons),
         }
 
     builder: ClientBuilder = client_builder or _build_client
     client = _open_client(builder, credentials_file)
     spreadsheet = client.open_by_key(spreadsheet_id)
-    worksheet, created = _ensure_worksheet(spreadsheet, worksheet_name, header)
-    summary = _upsert_rows(worksheet, header, rows)
-    summary.update({"worksheet": worksheet_name, "created_worksheet": created, "task_id": task_id})
+    writes = ([(worksheet_name, header, rows)] if header else []) + kie_tables
+    summary: Dict[str, Any] = {"task_id": task_id, "appended": 0, "replaced_tasks": 0, "worksheets": []}
+    for index, (name, table_header, table_rows) in enumerate(writes):
+        worksheet, created = _ensure_worksheet(spreadsheet, name, table_header)
+        upsert = _upsert_rows(worksheet, table_header, table_rows)
+        summary["appended"] += upsert["appended"]
+        # one task per push: 0 or 1 regardless of how many worksheets carried it
+        summary["replaced_tasks"] = max(summary["replaced_tasks"], upsert["replaced_tasks"])
+        summary["worksheets"].append({"worksheet": name, "appended": upsert["appended"]})
+        if index == 0:  # headline worksheet = first written (mapping rows first)
+            summary.update({"worksheet": name, "created_worksheet": created})
     return summary
 
 
@@ -339,12 +453,14 @@ def push_task_to_sheets_summary(
     payload: Optional[Dict[str, Any]] = None,
     credentials_file: Optional[str] = None,
     default_spreadsheet_id: Optional[str] = None,
+    kie_schema_loader: Optional[SchemaLoader] = None,
 ) -> Dict[str, Any]:
-    """HTTP-ready single-task Sheets push summary (P-KIE-P4 W3).
+    """HTTP-ready single-task Sheets push summary (P-KIE-P4 W3 + P-061).
 
     Validates credentials / target spreadsheet (``SheetsNotConfiguredError`` →
     409; export failures stay ``RuntimeError`` → 502) and returns the JSON body
-    with ``spreadsheet_url`` derived from the id (never credential material).
+    with ``spreadsheet_url`` derived from the id (never credential material);
+    ``kie_schema_loader`` (injected by the router) enables the KIE worksheets.
     """
     credentials = str(credentials_file or "").strip()
     if not credentials:
@@ -368,6 +484,7 @@ def push_task_to_sheets_summary(
         credentials_file=credentials,
         spreadsheet_id=spreadsheet_id,
         worksheet_name=worksheet_name,
+        kie_schema_loader=kie_schema_loader,
     )
     return {
         "task_id": task_id,
@@ -377,4 +494,5 @@ def push_task_to_sheets_summary(
         "appended": summary.get("appended", 0),
         "replaced_tasks": summary.get("replaced_tasks", 0),
         "skipped": summary.get("skipped"),
+        "worksheets": summary.get("worksheets", []),
     }

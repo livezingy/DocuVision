@@ -9,11 +9,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **P-061 — Sheets push writes KIE rows (`KIE_<doc_type>` + `LineItems` tabs)**: the single-task
+  `POST /api/v1/tasks/{task_id}/sheets-push` now writes the task's `kie_fields` (v1) as one row into a
+  per-type tab `KIE_Invoice` / `KIE_Receipt` (columns = the base schema's scalar keys in schema order,
+  23 / 14, derived at runtime — nothing hardcoded) and its line items into a shared `LineItems` tab
+  (9-column union, `line_no` per item); both are task-scoped idempotent upserts like `MappedRows`, and
+  KIE rows never share a tab with mapping rows (foreign header fails closed). Values are unwrapped from
+  both v1 forms (`{value, confidence, presence}` objects and bare strings after a HITL correction);
+  `kie_fields_v2` is never read (it would push pre-correction values); container literals never land in
+  a cell. The base-schema reader is injected by the router (`kie_schema_loader`) because services may
+  not import across domains (`lint_services` S1b, allowlist frozen at 0). Response gains an additive
+  `worksheets` list (`[{worksheet, appended}]`); `appended` is the total across tabs.
+- **Frontend**: a `skipped` Sheets response now renders as an amber warning `No rows pushed: <reason>`
+  (`notification-warning`, zero CSS) instead of the misleading green "Pushed 0 rows" success; the
+  button enable rule is unchanged. `unit_suite_pin` 147 → 149 cases.
+
 ### Removed
 
 ### Changed
 
+- **`replaced_tasks` on sheets-push reports the tasks actually replaced (route B, Ying 2026-12-28)**:
+  `_upsert_rows` previously returned `len(current_task_ids)` whenever the worksheet header already
+  existed, so a push matching zero existing rows answered `1` — this tripped the AC6 Cloud probe
+  (`p4_evidence_verify.sh` expects push1 `replaced_tasks == 0` on a shared spreadsheet whose
+  `KIE_Invoice`/`LineItems` tabs were written by earlier runs). It now counts the distinct task_ids
+  whose rows were actually matched and replaced. Idempotency readings are unchanged (same-task
+  re-push still answers `replaced_tasks >= 1`); +1 regression test
+  (`test_p061_push_into_existing_tabs_with_foreign_tasks_reports_zero_replaced`).
+
+- **`skipped` reason on `sheets-push`**: `"no mapping rows"` is kept for tasks without KIE; a KIE task
+  with nothing writable (empty / `raw_output`-only fields, unresolved doc type) answers
+  `"no mapping rows, no kie rows"`. Mapping-row path, `MappedRows` default and the batch closure are untouched.
+
 ### Fixed
+
+- **P-061 — "Push to Google Sheets" wrote 0 rows on Invoice / Receipt KIE results and reported success**:
+  the push only read `mapped_table_rows`, which KIE results never carry, so the request never reached
+  Google and the UI showed a green `Pushed 0 rows` toast (defect report `runs/P-061/defect-report-v1.md`).
+  Fixed by the KIE row path above; the misleading toast is replaced by the amber `No rows pushed` warning.
 
 ## [1.15.0] — 2026-12-26
 

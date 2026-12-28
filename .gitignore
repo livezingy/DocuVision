@@ -223,6 +223,9 @@ backend/outputs/
 !backend/app/services/evidence/closed_lists.json
 # Test registration table (P-008 check 4) - the audit reads it, so it must be versioned
 !backend/tests/test_registry.json
+# P-061 Cloud replay fixtures (AC8 ground truth, committed verbatim from the
+# 2026-12-28 e76e245 evidence round; never synthesized)
+!backend/tests/fixtures/p061_cloud/*.json
 # R-004 T1 n8n import templates (docs/integrations/n8n/) - the endpoint-ref
 # reconciliation test reads them, so they must be versioned (the late `*.json`
 # rule above would otherwise re-ignore them despite !docs/integrations/**)

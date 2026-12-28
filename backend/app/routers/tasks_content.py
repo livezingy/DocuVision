@@ -470,15 +470,18 @@ async def get_task_proof_pack(task_id: str):
 async def push_task_to_sheets(
     task_id: str, payload: Optional[Dict[str, Any]] = Body(default=None)
 ):
-    """Push one task's mapping-result rows to Google Sheets (idempotent upsert).
+    """Push one task's rows to Google Sheets (idempotent upsert per worksheet).
 
-    P-KIE-P4 W3: thin endpoint over ``export_task_to_sheets`` (single-task
-    form; the batch.completed closure path is untouched). Missing credentials
-    or target spreadsheet -> 409 with a clear not-configured message.
+    P-KIE-P4 W3 + P-061: thin endpoint over ``export_task_to_sheets`` (single-task
+    form; the batch.completed closure path is untouched). Mapping-result rows go to
+    the requested worksheet (default ``MappedRows``); the KIE result goes to
+    ``KIE_<doc_type>`` (+ ``LineItems``), base-schema reader injected here (services
+    may not import across domains, ``lint_services`` S1b). Missing credentials or target spreadsheet -> 409 not-configured.
     """
     task, result = _completed_task_result(task_id, "push")
     from app.services.sheets_export_service import SheetsNotConfiguredError
     from app.services.sheets_export_service import push_task_to_sheets_summary
+    from app.services.kie.query_fields import load_base_schema
 
     try:
         return await asyncio.to_thread(
@@ -489,6 +492,7 @@ async def push_task_to_sheets(
             payload=payload,
             credentials_file=settings.GOOGLE_SERVICE_ACCOUNT_FILE,
             default_spreadsheet_id=getattr(settings, "GOOGLE_SHEETS_SPREADSHEET_ID", ""),
+            kie_schema_loader=load_base_schema,
         )
     except SheetsNotConfiguredError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc

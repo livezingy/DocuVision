@@ -1,8 +1,9 @@
 /**
  * P-KIE-P4 W2/W3 unit tests: footer export actions
  * (Export Proof Pack download + Push to Google Sheets).
- * Covers: button enable/disable by task state, loading/success/error three states,
- * filename sanitization, error detail passthrough and "no auto retry".
+ * Covers: button enable/disable by task state, loading/success/skipped-warning/error
+ * states, filename sanitization, error detail passthrough and "no auto retry".
+ * P-061: the Sheets `skipped` response is asserted as an amber warning (AC5).
  */
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { API_BASE_URL } from '../../modules/api-config.js';
@@ -210,15 +211,38 @@ describe('export actions (W2/W3)', () => {
         expect(lastNotification().message).toContain('https://docs.google.com/spreadsheets/d/abc');
     });
 
-    it('pushToSheets uses singular wording for a skipped/no-op response', async () => {
+    it('pushToSheets uses singular wording for a one-row response', async () => {
         setTaskId('task-5');
         fetch.mockResolvedValueOnce(mockResponse({ jsonBody: { task_id: 'task-5', appended: 1 } }));
         await pushToSheets();
         expect(lastNotification().message).toBe('Pushed 1 row to Google Sheets');
+    });
 
+    // P-061 flipped assertion: a skipped push used to be pinned here as the green
+    // zero-row "Pushed … to Google Sheets" success (the defect's misleading face).
+    it('pushToSheets renders a skipped response as a warning, never a green success', async () => {
+        setTaskId('task-5');
         fetch.mockResolvedValueOnce(mockResponse({ jsonBody: { task_id: 'task-5', skipped: 'no mapping rows', appended: 0 } }));
         await pushToSheets();
-        expect(lastNotification().message).toBe('Pushed 0 rows to Google Sheets');
+        const note = lastNotification();
+        expect(note.className).toBe('notification notification-warning');
+        expect(note.message).toBe('No rows pushed: no mapping rows');
+        expect(note.message).not.toContain('Pushed 0 rows');
+        expect(document.querySelectorAll('.notification-success')).toHaveLength(0);
+    });
+
+    it('pushToSheets passes the backend skip reason through and restores the button', async () => {
+        setTaskId('task-5');
+        fetch.mockResolvedValueOnce(mockResponse({
+            jsonBody: { task_id: 'task-5', skipped: 'no mapping rows, no kie rows', appended: 0, replaced_tasks: 0 },
+        }));
+        await pushToSheets();
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(lastNotification().className).toBe('notification notification-warning');
+        expect(lastNotification().message).toBe('No rows pushed: no mapping rows, no kie rows');
+        const btn = document.getElementById('btnPushSheets');
+        expect(btn.textContent).toBe('Push to Google Sheets');
+        expect(btn.disabled).toBe(false);
     });
 
     it('pushToSheets surfaces the not-configured error and does not retry', async () => {

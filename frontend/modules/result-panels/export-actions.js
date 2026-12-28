@@ -3,9 +3,11 @@
  *
  * Wires the two footer buttons inside the enhanced result footer:
  *   btnExportProofPack -> GET /tasks/{id}/proofpack -> zip download
- *   btnPushSheets      -> POST /tasks/{id}/sheets-push -> success/error notify
+ *   btnPushSheets      -> POST /tasks/{id}/sheets-push -> success / warning / error notify
  * Both stay enabled only while a completed task is loaded; failures surface via
  * showNotification (never silent) and there is no automatic retry.
+ * P-061: a `skipped` response (nothing writable) is rendered as an amber warning
+ * that names the reason — never as the green zero-row success toast it used to be.
  */
 import { currentTaskId } from '../preview-state.js';
 import { API_BASE_URL } from '../api-config.js';
@@ -115,7 +117,7 @@ export async function exportProofPack() {
     }
 }
 
-/** POST /tasks/{id}/sheets-push -> loading label, success / error notify (no auto retry). */
+/** POST /tasks/{id}/sheets-push -> loading label, success / skipped-warning / error notify (no auto retry). */
 export async function pushToSheets() {
     const taskId = currentTaskId;
     const sheetsBtn = buttonById(SHEETS_BTN_ID);
@@ -140,6 +142,13 @@ export async function pushToSheets() {
             throw new Error(detail || `HTTP ${response.status}`);
         }
         const data = await response.json().catch(() => ({}));
+        // P-061: nothing writable -> the backend answers 200 with `skipped`; that is a
+        // warning naming the reason, not a green zero-row success toast.
+        if (data && data.skipped) {
+            const reason = String(data.skipped).trim() || 'no writable rows';
+            showNotification(`No rows pushed: ${reason}`, 'warning');
+            return;
+        }
         const appended = data && data.appended !== undefined && data.appended !== null
             ? Number(data.appended)
             : null;

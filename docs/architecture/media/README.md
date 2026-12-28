@@ -1,8 +1,10 @@
 # Architecture media
 
-> Marketing GIF plan for **v1.5.0**. Root [README.md](../../README.md) **Examples** links committed files only; pending rows stay commented there until recorded.
+> Media plan for the root [README.md](../../README.md). The README links committed files only; pending rows stay commented or annotated there until recorded.
 >
-> **Lite 已随 v1.8 退役**：原 G4（`DocVision_Lite.gif`，CPU 档 table/OCR 走查）不再登记、录制指南整节已删除，GIF 文件本身亦已从仓库删除。
+> **2026-12-27 (README refresh v1.15)**: GIF recording plan for M1–M5 is **retired** — the README moves to high-resolution stills (gallery strategy: one shooting session feeds both the Upwork Catalog and the README). The recording guide below is kept for reference; slots can be revived by flipping status back.
+>
+> **Lite retired in v1.8**: G4 (`DocVision_Lite.gif`) removed from plan and repo.
 
 ## Status overview
 
@@ -11,15 +13,30 @@
 | G1 | `DocVision_table.gif` | Layout → Tables | **In repo** (README) |
 | G2 | `DocVision_receipt.gif` | Receipt KIE → Fields | **In repo** (README) |
 | G3 | `DocVision_Invoice.gif` | Invoice KIE → Fields | **In repo** (README) |
-| G5 | `M1_pro_map_bank_statement.gif` | Table mapping — bank statement | **Pending record** |
-| G6 | `M2_pro_map_invoice_line_items.gif` | Table mapping — invoice lines | **Pending record** |
-| G7 | `M3_pro_batch_mapped_excel.gif` | Batch MappedRows XLSX | **Pending record** |
-| G8 | `M4_pro_hitl_review.gif` | HITL Reviews edit → Save → Approve | **Pending record** |
-| G9 | `M5_pro_pdf_tools_merge.gif` | PDF Tools merge | Optional (P2) |
+| G4 | `DocVision_Lite.gif` | Lite walkthrough | Removed (Lite retired v1.8) |
+| G5 | `M1_pro_map_bank_statement.gif` | Table mapping — bank statement | **Retired** (2026-12-27, stills strategy) |
+| G6 | `M2_pro_map_invoice_line_items.gif` | Table mapping — invoice lines | **Retired** (2026-12-27, stills strategy) |
+| G7 | `M3_pro_batch_mapped_excel.gif` | Batch MappedRows XLSX | **Retired** (2026-12-27, stills strategy) |
+| G8 | `M4_pro_hitl_review.gif` | HITL Reviews edit → Save → Approve | **Retired** (2026-12-27, stills strategy) |
+| G9 | `M5_pro_pdf_tools_merge.gif` | PDF Tools merge | **Retired** (optional, never recorded) |
+| — | `PDF Parsing Document AI.gif` | unreferenced legacy asset | In repo, not linked (reference candidate; do not link without a quality pass) |
+| — | `docuvision-ui.png` | former hero screenshot | **In repo**, no longer linked (replaced by S1) |
 
-Also in repo: `docuvision-ui.png` — hero screenshot for the root README.
+### Stills plan (active — replaces GIF plan)
 
-Do **not** record: Settings (disabled), Transactions / Mapped demo tabs (feature flags off), searchable PDF API (`501`).
+| ID | Target slot in README | Source | Status |
+|----|------------------------|--------|--------|
+| S1 | Hero (cover: original vs extracted, A/B) | gallery fig. 1 (`gallery_ready/`) | **In repo** — `docuvision-cover-ab.png` (2026-12-27) |
+| S2 | Proof & verification — VALIDATION all-green | gallery fig. 2 | **In repo** — `docuvision-validation-green.png` (2026-12-27) |
+| S3 | Proof & verification — Review List modal | gallery fig. 9 | **In repo** — `docuvision-review-list.png` (2026-12-27) |
+| S4 | Proof & verification — Proof Pack download | gallery fig. 10 | **In repo** — `docuvision-proof-pack.png` (2026-12-27) |
+| S5 | Proof & verification — Sheets landing | gallery fig. 11 | **In repo** — `docuvision-sheets-landing.png` (2026-12-28; unblocked by P-061 fix merge `2357141`) |
+
+Still spec: source export 2000×1500 (4:3), ≤4000px, <10 MB; README references committed files only.
+
+Also in repo: `docuvision-ui.png` — former hero screenshot for the root README (unlinked since S1 landed; kept as a fallback).
+
+Do **not** record: Settings (disabled), searchable PDF API (`501`).
 
 ---
 
@@ -33,7 +50,9 @@ Do **not** record: Settings (disabled), Transactions / Mapped demo tabs (feature
 
 ---
 
-## Pro — pending record (G5–G8, optional G9)
+## Pro — GIF recording guide (RETIRED 2026-12-27 — reference only)
+
+> Kept for reference in case GIF slots are revived. The root README no longer carries these pending slots.
 
 | File | Scenario | Duration | Key frames |
 |------|----------|----------|------------|
@@ -63,16 +82,16 @@ pwsh -File test_data/scripts/run_batch_mapped_acceptance.ps1
 
 Pass = `MAP-TEMPLATE-001 pass` + `M1 acceptance PASSED` + `MAPPED-BATCH-001` (artifacts under `test_data/local/`).
 
-### After recording
+### After recording (applies to stills S1–S5)
 
-1. Copy GIFs into this directory.
-2. Uncomment the matching image lines in root [README.md](../../README.md) **Examples**.
-3. Flip the Status column above from **Pending record** → **In repo**.
-4. Optional: note in [RELEASE_1.5_NOTES.md](../../release/RELEASE_1.5_NOTES.md) or next patch notes that marketing media landed.
+1. Export stills to this directory (or a `stills/` subfolder), ≤10 MB each.
+2. Replace the matching `<!-- HERO/S<n>_SLOT -->` placeholders in the root [README.md](../../README.md).
+3. Flip the Status column in **Stills plan** above from **Pending shoot** → **In repo**.
+4. Note the landing in the next release notes.
 
 ---
 
-## README hang-link snippet (copy after files exist)
+## README hang-link snippet (RETIRED — reference only)
 
 ```markdown
 **Table mapping — bank statement**

@@ -141,4 +141,7 @@ Limitations: [Known limitations](docs/release/KNOWN_LIMITATIONS.md).
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+DocuVision is **dual-licensed**:
+
+- **Open source — [GNU AGPL-3.0](LICENSE)**: free for open-source use, modification and self-hosting. If you run a modified version as a network service, AGPL-3.0 requires you to offer that version's source to its users.
+- **Commercial**: for closed-source distribution or internal business deployments without AGPL obligations, a commercial license is available — contact **livezingy@163.com**.

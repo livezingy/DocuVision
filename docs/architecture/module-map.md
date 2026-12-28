@@ -1,7 +1,8 @@
 # DocuVision Module Map（当前态模块地图）
 
 > Status: living — 结构变化时同步（owning 行见 `docs/agent-ops/core/doc-sync.md`）
-> 最近对照：v1.14.0 / feat/pkie-p4-wiring @ main 31893fd（2026-12-25，P-KIE-P4 W1-W3：tasks_content 端点 7→9（/proofpack、/sheets-push）+ D9 新增 `export-actions.js`（三级按钮接线），路由守恒 56→58、冻结基线重生成；不切版，版本行沿 v1.14.0）；
+> 最近对照：v1.15.0 / feat/p061-sheets-kie-rows @ main 2357141（2026-12-28，P-061 修复合 main：sheets_export_service KIE 行构建（`KIE_<doc_type>` + `LineItems` 双表，unwrap_cell_value 域内 helper）+ tasks_content sheets-push 端点 `kie_schema_loader` DI 注入（S1b 裁甲，签名/OpenAPI 零变化）+ 前端 export-actions 琥珀警示态（翻转 pin 147→149）；`replaced_tasks` 语义改 distinct task 计数（路线 B e76e245）；路由守恒 58 不变；sheets_export_service 498/500 贴线）；
+> 前次对照：v1.14.0 / feat/pkie-p4-wiring @ main 31893fd（2026-12-25，P-KIE-P4 W1-W3：tasks_content 端点 7→9（/proofpack、/sheets-push）+ D9 新增 `export-actions.js`（三级按钮接线），路由守恒 56→58、冻结基线重生成；不切版，版本行沿 v1.14.0）；
 > 前次对照：v1.14.0 / feat/kie-presentation-p1 @ main 494ee96（2026-12-21，P-KIE-P1 pack v2 B6：kie 域新增 `field_bbox.py` = bbox 对齐回填叶，service_domain_map 同 commit 登记；不切版，版本行沿 v1.14.0）；
 > 前次对照：v1.14.0 / main 3a017ba（2026-12-18，P-054 会计导出摄取批 1–3 合入 #134：accounting 域 5 文件 + `POST /api/v1/accounting/ingest`；本 PR base = 3a017ba，合入 merge 0f19b48）；
 > 共享叶 6 叶封册；P-039 main/runtime paddle import 惰性化（本机 TestClient 面解锁）；P-040 formula 链路修复重做

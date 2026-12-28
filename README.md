@@ -37,7 +37,7 @@ The web UI is a static single-page app under `frontend/` (no Node build). Layout
 
 ![DocuVision process invoice](docs/architecture/media/DocVision_Invoice.gif)
 
-**KIE enhanced results — validation, exception review, proof pack**: high-resolution stills are shown under [Proof & verification](#proof--verification) below (the Sheets landing still is pending). Recording specs: [media plan](docs/architecture/media/README.md). Legacy GIF slots (table mapping / batch / HITL) are retired — see the media plan for history.
+**KIE enhanced results — validation, exception review, proof pack**: high-resolution stills are shown under [Proof & verification](#proof--verification) below. Recording specs: [media plan](docs/architecture/media/README.md). Legacy GIF slots (table mapping / batch / HITL) are retired — see the media plan for history.
 
 ---
 
@@ -64,11 +64,11 @@ Built for teams who must **show their work** — not just trust a black box:
 - **Export Proof Pack** — one click downloads an auditable evidence zip: annotated PDF, original image, HTML report, JSON report, manifest.
   ![Proof Pack download confirmation](docs/architecture/media/docuvision-proof-pack.png)
 - **Push to Google Sheets** — idempotent write to a sheet you own (one grant, revocable anytime); credentials never touch the repo, logs, or API responses.
-  <!-- S5_SLOT: Sheets landing still (gallery fig. 11) — pending -->
+  ![Sheets landing — one click writes the validated result to your own Google Sheet](docs/architecture/media/docuvision-sheets-landing.png)
 
 ![VALIDATION panel with all conservation checks passing](docs/architecture/media/docuvision-validation-green.png)
 
-> Stills S1–S4 landed from the 2026-12-27 gallery shoot (2000×1500 PNG). The Sheets landing still (S5) is pending. Recording specs: [media plan](docs/architecture/media/README.md).
+> Stills S1–S5 landed from the 2026-12-27/28 gallery shoots (2000×1500 PNG). Recording specs: [media plan](docs/architecture/media/README.md).
 
 ---
 

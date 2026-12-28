@@ -30,7 +30,7 @@
 | S2 | Proof & verification — VALIDATION all-green | gallery fig. 2 | **In repo** — `docuvision-validation-green.png` (2026-12-27) |
 | S3 | Proof & verification — Review List modal | gallery fig. 9 | **In repo** — `docuvision-review-list.png` (2026-12-27) |
 | S4 | Proof & verification — Proof Pack download | gallery fig. 10 | **In repo** — `docuvision-proof-pack.png` (2026-12-27) |
-| S5 | Proof & verification — Sheets landing | gallery fig. 11 | **Pending** (on hold until the Sheets push works for KIE results; README slot stays commented) |
+| S5 | Proof & verification — Sheets landing | gallery fig. 11 | **In repo** — `docuvision-sheets-landing.png` (2026-12-28; unblocked by P-061 fix merge `2357141`) |
 
 Still spec: source export 2000×1500 (4:3), ≤4000px, <10 MB; README references committed files only.
 

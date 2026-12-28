@@ -3,9 +3,9 @@
 > 每次会话开始时检查本文件——可见"有 N 条结论待确认"。
 > 结论确认后：晋升 `docs/architecture/`，然后从本清单移除。
 
-## 待确认（本区共 **21** 条）
+## 待确认（本区共 **22** 条）
 
-- **机检索引（勿手改）**：`P-008` `P-011` `P-015` `P-017` `P-018` `P-020` `P-023` `P-024` `P-025` `P-026` `P-027` `P-033` `P-034` `P-035` `P-036` `P-037` `P-038` `P-047` `P-048` `P-049` `P-054` `R-004-L1`
+- **机检索引（勿手改）**：`P-008` `P-011` `P-015` `P-017` `P-018` `P-020` `P-023` `P-024` `P-025` `P-026` `P-027` `P-033` `P-034` `P-035` `P-036` `P-037` `P-038` `P-047` `P-048` `P-049` `P-054` `P-061` `R-004-L1`
 - **状态是单一事实源**：每条标题下首行的 `> status: <open|decided|landed|retained> · since: YYYY-MM-DD`。
   状态计数与 90 天滞留 WARN 由 `scripts/audit_agent_ops.py`（门禁 **DOC-3**）输出——**本抬头不再手写统计副本**
   （P-019 单源化教训（该条已结并移除，见上行历史）：数字副本必漂，清账前此处曾把 5 条已结条目计在"待裁决"）。
@@ -595,3 +595,11 @@ A1 试件 / S-1·S-2 切分规则 / D8 engine 列原样复用；新 D 系列契�
 - **已裁决**：D1=甲（独立 router + `POST /api/v1/accounting/ingest`）/ D2=甲（电子发票 XML 本批不入）；依赖零新增（pandas 2.1.4 / openpyxl 3.1.2 同栈）；经 review-01/02/03 三轮对抗审查 PASS 可开工。
 - **在途义务清单**：批 1–3 施工已毕并合 main（PR #134 已合并，2026-12-18：v3 §3 触面 17 项 + 归一化批 2 @ `8ee98c6` 云端 8/8 + 批 3 budget 真实列头映射 @ `669fe70` 云端 9/9 + 负例 400，CI 3/3 随 head；agentD 行动建议#4 清偿）→ AC1 真实 budget：**等真实客户单**（Ying 2026-12-18 裁决；agentD 渠道增量扫描结构性负结果复核维持，Xero demo/QBO test drive 注册路径未弃但降级；真样本到位后跑真样本兼容复验）→ **真样本入 golden 恢复 budget 棘轮护栏**（裁决乙-B：synthetic budget 已卸出 AC3 回归金样，棘轮 8→6、budget counts 2→0，budget 覆盖暂由契约测试承接——真样本到位时真样本重基线为硬义务，防止无护栏窗口被遗忘）→ AC1–AC6 C4 核销通过 → 转 `landed`。
 - **指针**：CHANGELOG `[Unreleased]` Added ｜ `docs/architecture/module-map.md` §2/§2b ｜ bus `runs/P-054/`（review-01/02/03 + execution trace + channel-scan-2026-12-18）。
+
+### P-061 · Sheets Push 在 Invoice/Receipt KIE 结果上恒写 0 行（假成功）——已修复落地（2026-12-27 发现，2026-12-28 修复合 main）
+> status: landed · since: 2026-12-28
+- **现象与根因**：`Push to Google Sheets` 对 invoice/receipt KIE 任务恒返回 `Pushed 0 rows` 且前端绿色成功——`build_task_sheets_rows` 只读 `mapped_table_rows`（`sheets_export_service.py:131`，skipped 提前返回不触网 :307），而 KIE 流程只写 `kie_fields`（`kie.py:332`），两数据面互不相通；前端对一切 HTTP 200 渲染 success（`export-actions.js` 零 skipped 检查）。Upwork 图集拍摄实跑 3 操作者复现；D 逐锚点复核 @ `6c24961` 全成立（`kie.py` 全文零命中 `mapped_table_rows` 补证）。
+- **修复（PR #147 @ `2357141`，CI 4/4，2026-12-28 merge）**：KIE 字段行写入 `KIE_<doc_type>` 工作表（列 = 模板标量 schema 键序剔除 items/output_format，AC2 构造保证禁硬编码；`kie_fields` v1 双形态逐格解包——对象形态取 value / HITL 裸字符串直用，禁读 `kie_fields_v2`）+ 行项目独立 `LineItems` 工作表（9 列并集，随主表同一次推送）+ 前端 skipped 琥珀警示 `No rows pushed: <reason>`（成功文案断言有意翻转 + pin 147→149）；S1b 跨域分叉裁甲（router DI 注入 `kie_schema_loader`，路由签名/OpenAPI 零变化）；AC6 语义冲突裁路线 B（`replaced_tasks` = 实际被替换 distinct task 数 @ `e76e245`，零匹配回 0）。
+- **验收**：Cloud 真链 KIESHEETS=OK 两轮（AC1-AC4/AC8 全 PASS + Ying 手工 UI push 在 Google Sheet 亲验）；回放夹具 `e47ee3e`（两份 Cloud 原件 result.json hash-object 逐字节一致 + 独立复跑 86 passed——AC8 真源禁合成反推）；本机门禁 backend 908p/14s + vitest 149/11 + lint 全绿。
+- **尾项**：UI 手工 09（KIE 页签截图）待补（Ying Cloud 侧）；`RUN_SHEETS_409` 无凭据腿可选（脚本缺口 `cmd_sheets409` 假 task id 已知）。
+- **指针**：bus `runs/P-061/`（pack FINAL + execution trace + status card + evidence）｜ bus `deliverables/P-061-sheets-kie-rows-defect/`（registry 已翻 LANDED + 缺陷单）｜ CHANGELOG `[Unreleased]` Added/Changed。

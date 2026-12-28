@@ -582,6 +582,23 @@ def test_p061_kie_push_idempotent_rerun_ac3() -> None:
     assert "MappedRows" not in spreadsheet.worksheets  # KIE rows never land in MappedRows
 
 
+def test_p061_push_into_existing_tabs_with_foreign_tasks_reports_zero_replaced() -> None:
+    """AC6 regression (2026-12-28 Cloud round): a push whose rows match nothing
+    must report ``replaced_tasks == 0`` even when the tab already exists (a
+    shared spreadsheet carries tabs written by earlier tasks of other runs).
+    The old implementation returned ``len(current_task_ids)`` whenever a header
+    existed, so a zero-replacement push answered 1 and tripped the probe."""
+    spreadsheet = _SheetsSpreadsheet()
+    first = _push(_kie_result(), spreadsheet, task_id="earlier-task")
+    assert first["replaced_tasks"] == 0
+    second = _push(_kie_result(), spreadsheet, task_id="new-task")
+    assert second["replaced_tasks"] == 0  # nothing matched — the fix under test
+    assert second["appended"] == 3  # 1 KIE row + 2 line items still appended
+    kie_rows = spreadsheet.worksheets["KIE_Invoice"].rows
+    assert [r[0] for r in kie_rows[1:]] == ["earlier-task", "new-task"]  # foreign row untouched
+    assert len(spreadsheet.worksheets["LineItems"].rows) == 5  # header + 2 + 2
+
+
 def test_p061_receipt_routes_to_kie_receipt_ac4() -> None:
     result = _kie_result("hitl")
     result["kie_meta"]["resolved_document_type"] = "receipt"

@@ -878,7 +878,7 @@ CHECKLIST="$OUT_DIR/${PREFIX}_ui_manual_checklist.md"
     "07 Push to Google Sheets 失败 toast 含 'not configured' 且不自动重试（未配置后端，与 RUN_SHEETS_409=1 同轮）" \
     "08 非增强 layout 结果页三按钮不出现、无 console 报错（invoice_sample_01.pdf，KIE 关）" \
     "09 P-061：KIE 任务推送后绿色 toast 'Pushed N rows to Google Sheets'，表格出现 KIE_<DocType> 页签（有明细时另有 LineItems）" \
-    "10 P-061：无可写行任务（如 layout-only 任务）推送显示琥珀色 'No rows pushed: <reason>'，无绿色成功 toast（AC5）"; do
+    "10 P-061 AC5：琥珀色 'No rows pushed: <reason>' 仅当 KIE 任务无可写行（document_type=auto 未解析 / fields 空 / raw_output-only）；layout-only 任务三按钮本就不出现（见 08），不适用本项——若无法构造无可写行 KIE 任务，如实记 NOT-TRIGGERED（分支由单测 export-actions 13/13 覆盖）"; do
     echo "- [ ] $item"
   done
   echo

@@ -28,6 +28,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`replaced_tasks` on sheets-push reports the tasks actually replaced (route B, Ying 2026-12-28)**:
+  `_upsert_rows` previously returned `len(current_task_ids)` whenever the worksheet header already
+  existed, so a push matching zero existing rows answered `1` — this tripped the AC6 Cloud probe
+  (`p4_evidence_verify.sh` expects push1 `replaced_tasks == 0` on a shared spreadsheet whose
+  `KIE_Invoice`/`LineItems` tabs were written by earlier runs). It now counts the distinct task_ids
+  whose rows were actually matched and replaced. Idempotency readings are unchanged (same-task
+  re-push still answers `replaced_tasks >= 1`); +1 regression test
+  (`test_p061_push_into_existing_tabs_with_foreign_tasks_reports_zero_replaced`).
+
 - **`skipped` reason on `sheets-push`**: `"no mapping rows"` is kept for tasks without KIE; a KIE task
   with nothing writable (empty / `raw_output`-only fields, unresolved doc type) answers
   `"no mapping rows, no kie rows"`. Mapping-row path, `MappedRows` default and the batch closure are untouched.

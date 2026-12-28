@@ -304,7 +304,8 @@ def _upsert_rows(
     """Task-scoped upsert (AC2): existing rows whose ``task_id`` cell matches
     a task of this export are replaced (bottom-up deletion), the fresh rows
     are appended. Fresh/empty sheets get header+rows in one write. A foreign
-    header fails closed — never guess, never clobber."""
+    header fails closed — never guess, never clobber. ``replaced_tasks``
+    counts the tasks whose rows were actually replaced (0 if nothing matched)."""
     matrix = [[row[c] for c in header] for row in rows]
     existing = worksheet.get_all_values()
     existing_header = [str(c).strip() for c in existing[0]] if existing else []
@@ -320,21 +321,18 @@ def _upsert_rows(
 
     key_index = header.index("task_id")
     current_task_ids = {row["task_id"] for row in rows}
-    stale: List[int] = []  # 1-based sheet rows; data starts at 2
+    stale, replaced = [], set()  # stale = 1-based sheet rows; data starts at 2
     for sheet_index, sheet_row in enumerate(existing[1:], start=2):
-        cell = (
-            str(sheet_row[key_index]).strip()
-            if key_index < len(sheet_row)
-            else ""
-        )
+        cell = str(sheet_row[key_index]).strip() if key_index < len(sheet_row) else ""
         if cell in current_task_ids:
             stale.append(sheet_index)
+            replaced.add(cell)
     for sheet_index in sorted(stale, reverse=True):
         worksheet.delete_rows(sheet_index)
     worksheet.append_rows(matrix)
     return {
         "appended": len(matrix),
-        "replaced_tasks": len(current_task_ids),
+        "replaced_tasks": len(replaced),
         "created_header": False,
     }
 

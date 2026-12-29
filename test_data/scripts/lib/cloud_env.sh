@@ -106,7 +106,7 @@ trusted-host = mirrors.baidubce.com
 user = false
 PIPCONF
   export PIP_CONFIG_FILE=/tmp/pip-docuvision.conf
-See docs/architecture/CLOUD_VALIDATION.md section 1.1
+See docs/architecture/CLOUD_VALIDATION.md (§2+ validation stages; GPU setup via add-on)
 EOF
 }
 

@@ -1,34 +1,18 @@
 # Remote 60-Minute Trial Runbook (GLM trial)
 
-> Branch `feat/glm-trial` · Deliverables: trial hardening (P0) + diagnostic
-> toolkit (P1). Local companion: `docs/demo/TRIAL_DEMO.md` (30-min, localhost).
+> Deliverables: trial hardening (P0) + diagnostic toolkit (P1). Local companion: `docs/demo/TRIAL_DEMO.md` (30-min, localhost).
 > This runbook targets a **remote client** on a public Cloud Studio GPU server.
+> Bring-up and cleanup details are provided as part of the **Self-hosted Deployment add-on**; the public version keeps the trial script and acceptance criteria only.
 
 ---
 
-## 1. Bring-up (Cloud Studio, ~15 min before the call)
+## 1. Bring-up (minimal demo)
 
-```bash
-# Terminal 1 — Pro server (GPU venv, from repo root)
-cd ~/DocuVision && git fetch origin && git switch feat/glm-trial
-source ~/docuvision_env/bin/activate
-cd backend
-grep -q DOCUVISION_TRIAL_API_KEY .env || echo 'DOCUVISION_TRIAL_API_KEY=<generate-a-random-key>' >> .env
-grep -q DOCUVISION_CORS_ORIGINS .env || echo 'DOCUVISION_CORS_ORIGINS=<your-frontend-origin>' >> .env
-grep -q DOCUVISION_KIE_WARMUP .env || echo 'DOCUVISION_KIE_WARMUP=1' >> .env
-DEBUG=false python run.py
+1. Install base dependencies (`cd backend && pip install -r requirements.txt`) and start the API (`python run.py`).
+2. Generate samples: `python scripts/trial/generate_trial_samples.py`; run preflight: `cd backend && python ../scripts/trial/trial_preflight.py` (expect `summary: 0 failure(s)`).
+3. Expose port `:8000` via your hosting platform, then hand the client `https://<host>/frontend/index.html?key=<trial-key>`.
 
-# Terminal 2 — samples + preflight
-cd ~/DocuVision
-python scripts/trial/generate_trial_samples.py
-cd backend && python ../scripts/trial/trial_preflight.py
-```
-
-Expose the server publicly (Cloud Studio "公网访问" / port forward :8000), then
-hand the client: `https://<host>/frontend/index.html?key=<trial-key>`.
-
-**Preflight acceptance**: `summary: 0 failure(s)` — KIE loaded, samples present,
-key set, disk OK. Fix any FAIL before the call.
+---
 
 ## 2. The 60-minute script (timeboxed)
 
@@ -115,9 +99,7 @@ Pure post-processing — the analysis pipeline is not touched.
 
 ## 4. Rollback / cleanup
 
-- Between prospects: `python ../scripts/trial/trial_reset.py --yes` (from backend/) + restart server
-- Kill public exposure (Cloud Studio port forward off)
-- Branch rollback: `git switch main` (feature branch untouched)
+- Between prospects: `python scripts/trial/trial_reset.py --yes` (from repo root) + restart server.
 
 ## 5. Known limits to state honestly in the trial
 

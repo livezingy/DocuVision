@@ -22,11 +22,9 @@ export REPO_ROOT="/workspace/DocuVision"
 cd "$REPO_ROOT"
 git pull   # or your feature branch
 
-# Pro GPU venv
-python3 -m venv ~/docuvision_env
-source ~/docuvision_env/bin/activate
+# Minimal demo (CPU-safe base; full GPU stack via Self-hosted Deployment add-on)
 cd "$REPO_ROOT/backend"
-./install_pro_gpu.sh   # or per requirements.txt header
+pip install -r requirements.txt
 cp -n .env.cloud .env  # do not commit .env
 ```
 

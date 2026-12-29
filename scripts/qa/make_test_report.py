@@ -328,8 +328,7 @@ def render(d: dict) -> str:
     parts.append(f"<p>Inference ran on a self-hosted vLLM endpoint on one 24&nbsp;GB GPU "
                  f"(zero per-token cost); batch = one call per page, "
                  f"{tin:,}+{tout:,} tokens total, worst single page ~13&nbsp;s. "
-                 f"Pricing for a client engagement is per-page processing "
-                 f"plus validator/audit time, not per-token API markup.</p>")
+                 f"</p>")
 
     # 7. boundaries
     parts.append("<h2>7. Honest boundaries</h2>")

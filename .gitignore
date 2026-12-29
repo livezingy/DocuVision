@@ -343,6 +343,7 @@ test_data/fonts/
 
 # Catalog tier B (Ying 2026-12-29): internal account/ledger files stay local-only.
 .local/
+docs-private/
 bus-refs.md
 docs/agent-ops/glm-sandbox-patch.md
 

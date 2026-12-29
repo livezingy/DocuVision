@@ -131,7 +131,6 @@ Limitations: [Known limitations](docs/release/KNOWN_LIMITATIONS.md).
 ## Documentation
 
 - **Index**: [docs/README.md](docs/README.md)
-- **Private deployment notes**: `docs-private/` — internal add-on deployment knowledge; not part of the public self-service documentation
 - **System design**: [docuvision-system-design.md](docs/architecture/docuvision-system-design.md)
 - **Cloud validation**: [CLOUD_VALIDATION.md](docs/architecture/CLOUD_VALIDATION.md)
 - **REST API & integrations**: [rest-api.md](docs/integrations/rest-api.md) · [n8n](docs/integrations/n8n/README.md) · [webhook events](docs/integrations/webhook-events.md)

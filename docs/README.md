@@ -37,7 +37,7 @@ Start with [architecture/module-map.md](architecture/module-map.md) for the curr
 
 | Doc | Purpose |
 |-----|---------|
-| [architecture/CLOUD_VALIDATION.md](architecture/CLOUD_VALIDATION.md) | Cloud Studio GPU 回归阶段（A–F、MP、H-Batch）; **§1.1 Baidu AI Studio** `api_serving` + **§1.1.1 persist** (work / Git / PaddleX / KIE) |
+| [architecture/CLOUD_VALIDATION.md](architecture/CLOUD_VALIDATION.md) | Cloud Studio GPU 回归阶段（A–F、MP、H-Batch）；§1 = minimal demo setup，GPU 部署细节由 Self-hosted Deployment add-on 提供 |
 | [architecture/KIE_TEST_RUN_TRACKER.md](architecture/KIE_TEST_RUN_TRACKER.md) | KIE batch run log (append-only) |
 | [../test_data/acceptance/README.md](../test_data/acceptance/README.md) | Acceptance matrix index |
 | [../test_data/acceptance/UI_VERIFICATION_MATRIX.md](../test_data/acceptance/UI_VERIFICATION_MATRIX.md) | UI E2E vs manual scope; assistant manual-test reminders |
@@ -58,7 +58,7 @@ Start with [architecture/module-map.md](architecture/module-map.md) for the curr
 | [integrations/rest-api.md](integrations/rest-api.md) | REST API 全量文档（**generated**，手改无效；端点真源 = 仓内 OpenAPI 快照闸 + 冻结 55；对账用例 `backend/tests/test_route_doc_reconciliation.py`） |
 | [integrations/n8n/README.md](integrations/n8n/README.md) | n8n workflow templates（R-004 / P-043 T1+T5；导入 JSON `docuvision-v1-generic.json` / `docuvision-v1.1-outlook.json` + 逐字段真源对账表 + 闭环前置与半环 smoke 用法） |
 | [integrations/webhook-events.md](integrations/webhook-events.md) | Webhook 事件类型全表（**living**：task.completed / batch.completed 触发点·载荷·派发行为·WS 对照，每条带真源锚） |
-| [sheets-credentials-setup.md](sheets-credentials-setup.md) | Google Sheets Push 凭据配置（自托管 4 步 + trial 共享流程；P-KIE-P4 后） |
+| [sheets-credentials-setup.md](sheets-credentials-setup.md) | Google Sheets Push 凭据共享（trial 托管流程；P-KIE-P4 后；自托管凭据见 Self-hosted Deployment add-on） |
 
 ## Component-local READMEs
 
@@ -74,7 +74,7 @@ Start with [architecture/module-map.md](architecture/module-map.md) for the curr
 | **living** | Update with code changes (`docs/architecture/*`, this index) |
 | **frozen** | Snapshot at release (`docs/release/RELEASE_*`, `test_data/acceptance/MERGE_MAIN_v*`) |
 | **append-only** | Add entries only (`KIE_TEST_RUN_TRACKER.md`) |
-| **local only** | Never commit (`test_data/local/`, `*Upwork*`, `docs/R&D/*` except `R&D/README.md`) |
+| **local only** | Never commit (`test_data/local/`, `*Upwork*`, `docs/R&D/*` except `R&D/README.md` and redacted `R&D/PENDING.md`, `.local/`) |
 
 ## Agent-ops (multi-agent rules)
 
@@ -97,7 +97,7 @@ Exploratory drafts: [R&D/README.md](R&D/README.md) — not authoritative; promot
 
 | Area | Path | CI / when to run |
 |------|------|------------------|
-| Pro contract (mock) | `backend/tests/test_kie_*.py`, Phase A list in `CLOUD_VALIDATION.md` | PR / Cloud Phase A |
+| Pro contract (mock) | `backend/tests/test_kie_*.py`, Phase A list in `CLOUD_VALIDATION.md` (§2+) | PR / Cloud Phase A |
 | Pro live GPU | `backend/tests/test_live_api.py` | Cloud only, server on `:8000`; ignore in full `pytest` |
 | Pro manual script | `backend/tests/test_api_contract_smoke.py`（契约快检）、`test_api_pipeline.py`（含 analyze 轮询） | Cloud REPL, optional |
 | Test registration | `backend/tests/test_registry.json`（每文件一条 `kind`；audit check 4 与 Phase A 列表对账，漏登记 = 红） | audit（本地 / `agent-ops-audit`） |
@@ -113,5 +113,5 @@ New features: add **contract tests** first; extend `MERGE_MAIN_v*.md` only at re
 
 - [demo/TRIAL_DEMO.md](demo/TRIAL_DEMO.md)
 - [demo/SAMPLES.md](demo/SAMPLES.md)
-- [demo/TRIAL_REMOTE_60MIN.md](demo/TRIAL_REMOTE_60MIN.md) — remote 1-hour diagnostic trial (GLM `feat/glm-trial`): bring-up, timeboxed script, cloud acceptance criteria
+- [demo/TRIAL_REMOTE_60MIN.md](demo/TRIAL_REMOTE_60MIN.md) — remote 1-hour diagnostic trial: timeboxed script and cloud acceptance criteria (bring-up / cleanup via add-on)
 - [demo/QUALITY_CASE_STUDY.md](demo/QUALITY_CASE_STUDY.md) — public case study: a silent coordinate bug found by measurement, fixed, and locked by contract tests

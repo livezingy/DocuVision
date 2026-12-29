@@ -16,7 +16,7 @@ Usage (Cloud Studio, backend venv active, from backend/ cwd):
     python ../scripts/trial/symbol_benchmark.py --out ../outputs/symbol_bench
     python ../scripts/trial/symbol_benchmark.py --render-only   # CPU-safe smoke
 
-Acceptance (see docs/demo/TRIAL_REMOTE_60MIN.md):
+Acceptance (see docs/demo/TRIAL_DEMO.md):
     outputs symbol_bench/report.json with per-symbol per-engine
     hit/miss + survival rates + per-engine timing.
 """

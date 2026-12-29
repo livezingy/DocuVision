@@ -3,50 +3,16 @@
 # Python: 3.10 or 3.11 (Pillow==10.2.0 has no cp312+ wheel; Paddle 3.3.x supports 3.10-3.11).
 #
 # =============================================================================
-# Pro GPU (Cloud Studio) — do NOT pip install torch from this file on GPU.
-# Use the split stack below (GPU torch FIRST so accelerate cannot pull CPU torch).
-#
+# Getting started (minimal demo):
 #   python3 -m venv ~/docuvision_env && source ~/docuvision_env/bin/activate
 #   cd backend
-#   ./install_pro_gpu.sh
+#   pip install -r requirements.txt
+#   cp -n .env.cloud .env
+#   python run.py
 #
-# Manual equivalent:
-#   1. pip install -r requirements-gpu-torch.txt
-#   2. pip install -r requirements.txt
-#   3. pip install paddlepaddle-gpu==3.3.0 \
-#        -i https://www.paddlepaddle.org.cn/packages/stable/cu129/
-#   4. pip install paddleocr==3.3.2 "paddlex[ocr]==3.3.12"
-#   5. pip install -r requirements-gpu-nvidia.txt
-#   6. cp -n .env.cloud .env
-#   7. source ./env_pro_gpu.sh && DEBUG_MODE=false python run.py   # optional; auto via venv hook + run.py
-#
-#   ModelScope DSW (A10 24G) variant: use ./install_pro_gpu_modelscope.sh instead —
-#   dependency set IDENTICAL; switches pip to in-region mirrors (torch installed
-#   directly from the PyPI mirror, bypassing download.pytorch.org), apt-installs
-#   bare-container system libs (libgl1 / libglib2.0-0 / libzbar0 / poppler-utils),
-#   and pins PIP_CACHE_DIR to the persistent volume (/mnt/workspace).
-#
-# Notes (pin drift guards, verified on the A10 Cloud Studio stack):
-#   - paddlepaddle-gpu 3.3.0 GPU wheel is cu129-only on the official index.
-#   - torch==2.6.0 / torchvision==0.21.0 use cu124 wheels (requirements-gpu-torch.txt);
-#     requirements-gpu-nvidia.txt pins nvidia-cusparselt-cu12==0.6.2 (torch's pin, overriding
-#     Paddle cu129's 0.7.1) to keep libcusparseLt consistent at runtime.
-#   - Pillow==10.2.0 / numpy<2 are deliberate base pins: reportlab 5.1.2+ requires Pillow>=13,
-#     pdfplumber 0.11.10+ requires Pillow>=12.2, opencv-python 5.x requires numpy>=2 —
-#     hence the upper bounds below.
-#   - transformers<5: Qwen2.5-VL KIE uses the 4.x AutoProcessor / Qwen2_5_VLForConditionalGeneration
-#     API; transformers 5.x requires huggingface-hub>=2.4 and breaks that stack.
-#   - matplotlib>=3.8,<3.10: 3.5.3 has no cp311 wheel and needs a source build.
-#   - langchain removed: zero imports in the codebase and langchain-core<0.2 is yanked on PyPI.
-#   - LD_LIBRARY_PATH: auto on venv activate (install_pro_gpu.sh) and in run.py / pytest.
-#   - Manual: source backend/env_pro_gpu.sh only if activate hook missing.
-#   - KIE warmup: see .env.cloud (DOCUVISION_KIE_WARMUP=1).
-#   - Cloud validation: docs/architecture/CLOUD_VALIDATION.md
-#   - Models are NOT pip-installed: Qwen2.5-VL KIE loads from a local path
-#     (DOCUVISION_KIE_QWEN_MODEL_ID; fail-fast with download instructions if missing);
-#     PaddleX weights auto-download on first analysis into PADDLE_PDX_CACHE_HOME
-#     (default ~/.paddlex — on ephemeral cloud instances point
-#     DOCUVISION_PADDLE_PDX_CACHE_HOME at a persistent volume, e.g. /mnt/workspace).
+# Full GPU stack setup, hardware-specific pinning and environment notes are
+# provided as part of the Self-hosted Deployment add-on; they are intentionally
+# omitted from the public repository.
 # =============================================================================
 
 # ============================================

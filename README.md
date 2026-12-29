@@ -111,8 +111,8 @@ Limitations: [Known limitations](docs/release/KNOWN_LIMITATIONS.md).
 ### Pro (GPU recommended)
 
 1. **Environment**: GPU recommended for production-like latency.
-2. **Python dependencies**: `cd backend && pip install -r requirements.txt` — follow the header comments for Paddle / torch vs. preinstalled images.
-3. **Configuration**: use `backend/.env` (you may copy from `backend/.env.cloud` where provided). Do not commit secrets.
+2. **Python dependencies**: `cd backend && pip install -r requirements.txt` (CPU-safe base subset; GPU stack via the Self-hosted Deployment add-on).
+3. **Configuration**: create `backend/.env` from the minimal defaults template (`backend/.env.cloud`). Do not commit secrets.
 4. **Run the API** (from `backend/`):
 
    ```bash
@@ -120,8 +120,8 @@ Limitations: [Known limitations](docs/release/KNOWN_LIMITATIONS.md).
    ```
 
    The frontend defaults to `http://localhost:8000/api/v1`; adjust `frontend/app.js` if needed.
-5. **Open the UI**: open or serve `frontend/index.html` (on **Baidu AI Studio**, use `{project_base}/api_serving/8000/frontend/index.html` — see [CLOUD_VALIDATION.md](docs/architecture/CLOUD_VALIDATION.md) §1.1).
-6. **Optional — Google Sheets push**: configure two `.env` variables and share your sheet; see [sheets-credentials-setup.md](docs/sheets-credentials-setup.md).
+5. **Open the UI**: open or serve `frontend/index.html`.
+6. **Optional — Google Sheets push (trial)**: share your sheet with the operator's service account; see [sheets-credentials-setup.md](docs/sheets-credentials-setup.md).
 7. **Optional — trial / integrations**: [trial demo pack](docs/demo/TRIAL_DEMO.md) · [n8n templates](docs/integrations/n8n/README.md) · [webhook events](docs/integrations/webhook-events.md).
 8. **Cloud / KIE regression** (optional): see [docs/architecture/CLOUD_VALIDATION.md](docs/architecture/CLOUD_VALIDATION.md) and [docs/architecture/kie.md](docs/architecture/kie.md).
 9. **Release notes**: [CHANGELOG.md](CHANGELOG.md) (latest: v1.15.0) · [Known limitations](docs/release/KNOWN_LIMITATIONS.md) · KIE regression: [CLOUD_VALIDATION.md](docs/architecture/CLOUD_VALIDATION.md)
@@ -131,6 +131,7 @@ Limitations: [Known limitations](docs/release/KNOWN_LIMITATIONS.md).
 ## Documentation
 
 - **Index**: [docs/README.md](docs/README.md)
+- **Private deployment notes**: `docs-private/` — internal add-on deployment knowledge; not part of the public self-service documentation
 - **System design**: [docuvision-system-design.md](docs/architecture/docuvision-system-design.md)
 - **Cloud validation**: [CLOUD_VALIDATION.md](docs/architecture/CLOUD_VALIDATION.md)
 - **REST API & integrations**: [rest-api.md](docs/integrations/rest-api.md) · [n8n](docs/integrations/n8n/README.md) · [webhook events](docs/integrations/webhook-events.md)

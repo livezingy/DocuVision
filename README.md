@@ -14,14 +14,7 @@ DocuVision is an intelligent document processing stack built on [PaddleX](https:
 
 The web UI is a static single-page app under `frontend/` (no Node build). Layout matches `frontend/index.html` and `frontend/README_FRONTEND.md`.
 
-- **Top navigation**: **Document Processing** (default), **Batch Processing** (multi-file jobs + CSV/JSON/Excel export), **Reviews** (HITL KIE validation queue), **PDF Tools** (merge / split / metadata). **Settings** is disabled; **Help** opens API / help documentation (configurable URL, default `/docs`).
-- **Analysis Options → Processing**: **Layout analysis** (default) or **Table mapping** (v1.4 — born-digital PDF only; templates `bank_statement`, `invoice_line_items`).
-- **Left panel**: **Upload Document** (drag-and-drop or file picker for PDF, PNG, JPG, TIFF) and **Processing Queue** listing jobs in flight.
-- **Center panel**: **document preview** with pagination, **Run Analysis**, and **Analysis Options** (modal) for pipeline toggles.
-- **Right panel** — two result shapes:
-  - **Standard analysis** (layout / tables): **Processing Results** with main tabs **Content** and **Result**. Content exposes sub-tabs (Text, Tables, **Mapped rows** when table mapping is used, Figures, and optional Fields / Formulas / Seals when the backend returns them). **Result** shows JSON with copy/download. **Export Results** offers structured export actions.
-  - **KIE enhanced results** (invoice / receipt): **five-section direct render** — summary pills (present / not present / mean confidence), **Fields cards** (friendly names + presence states + confidence badges), **Line items table**, **VALIDATION panel** (deterministic conservation checks), and **delivery actions** (Review List / Export Proof Pack / Push to Google Sheets).
-- **Footer (status bar)**: connection / readiness, **stack version** and **KIE ready/cold** driven by `GET /health`, plus **API version** from the same payload.
+![DocuVision annotated UI overview — 1 top navigation, 2 upload + processing queue, 3 run analysis / options, 4 document preview + pagination, 5 results: fields, items, validation, 6 status bar](docs/architecture/media/docuvision-ui-annotated.png)
 
 ### Examples (recorded walkthroughs)
 

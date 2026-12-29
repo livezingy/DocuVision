@@ -21,6 +21,7 @@
 | G9 | `M5_pro_pdf_tools_merge.gif` | PDF Tools merge | **Retired** (optional, never recorded) |
 | — | `PDF Parsing Document AI.gif` | unreferenced legacy asset | In repo, not linked (reference candidate; do not link without a quality pass) |
 | — | `docuvision-ui.png` | former hero screenshot | **In repo**, no longer linked (replaced by S1) |
+| — | `docuvision-ui-annotated.png` | Annotated UI overview (6 numbered regions) | **In repo** — replaces root README UI bullet list (2026-12-29) |
 
 ### Stills plan (active — replaces GIF plan)
 

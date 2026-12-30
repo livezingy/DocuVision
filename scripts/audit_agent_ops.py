@@ -35,6 +35,7 @@ import frontend_coupling as frontend_map  # noqa: E402
 import assets_manifest_audit as assets_manifest  # noqa: E402
 import lint_services as services_lint  # noqa: E402
 import lint_services_selftest as services_probes  # noqa: E402
+import local_only_guard  # noqa: E402
 import sync_agent_rules as sync_mod  # noqa: E402
 import test_registry_audit as test_registry  # noqa: E402
 import unit_suite_pin as unit_pin  # noqa: E402
@@ -339,9 +340,9 @@ def check_module_map() -> list[dict]:
          "module-map.md not registered in docs/README.md Architecture section"),
         ("docs/agent-ops/doc-sync-ownership.md", "module-map.md",
          "module-map.md not registered in the doc-sync owning table"),
-        ("docs/README.md", "doc-sync-ownership.md",
-         "doc-sync-ownership.md not registered in docs/README.md"),
     ):
+        if not (REPO_ROOT / rel).exists():
+            continue  # local-only profile (doc-sync-ownership) not in checkout
         try:
             content = (REPO_ROOT / rel).read_text(encoding="utf-8")
         except OSError:
@@ -431,8 +432,24 @@ def run_selftest() -> int:
 
 
 def check_agent_rules() -> list[dict]:
-    """Re-render each agent copy and compare to disk. Returns ERROR issues."""
+    """Re-render each agent copy and compare to disk. Returns ERROR issues.
+
+    Structural discrimination: kernel+copies absent -> WARN skip; only kernel
+    absent -> ERROR (inconsistent checkout); otherwise full comparison.
+    """
     issues: list[dict] = []
+    kernel_dir = REPO_ROOT / "docs" / "agent-ops" / "core"
+    copies = [cfg["dir"] / s["out"]
+              for cfg in sync_mod.AGENTS.values() for s in cfg["files"]]
+    if not kernel_dir.exists():
+        skip = not any(p.exists() for p in copies)
+        issues.append({"check": "agent-rules", "level": "WARN" if skip else "ERROR",
+                       "path": "docs/agent-ops/core",
+                       "msg": ("agent-rules check skipped: rules profile not in checkout "
+                               "(intended local-only state)") if skip else
+                              ("kernel missing while generated copies exist; restore kernel "
+                               "or investigate checkout state")})
+        return issues
     for cfg in sync_mod.AGENTS.values():
         for spec in cfg["files"]:
             out_path = cfg["dir"] / spec["out"]
@@ -452,7 +469,8 @@ def main() -> int:
     argv = sys.argv[1:]
     if "--selftest" in argv:
         return run_selftest()
-    issues = (check_agent_rules() + docs_refs.check_doc_drift() + docs_refs.check_retired_refs()
+    issues = (check_agent_rules() + local_only_guard.check_local_only_untracked(REPO_ROOT)
+              + docs_refs.check_doc_drift() + docs_refs.check_retired_refs()
               + docs_refs.check_pending_staleness()
               + check_module_map() + test_registry.check_test_registry()
               + test_registry.check_stub_scope() + unit_pin.check_unit_pin()

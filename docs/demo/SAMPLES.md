@@ -16,4 +16,4 @@ Pre-test these before a live 30-minute session.
 - [ ] Run sample #1 in Pro UI → Fields tab + Export JSON downloads real result
 - [ ] Run sample #3 → Processing **Table mapping** → **Mapped rows** tab populates
 
-See [TRIAL_DEMO.md](./TRIAL_DEMO.md) for full setup.
+See the local trial demo script for full setup.

@@ -1,6 +1,6 @@
 # DocuVision Module Map（当前态模块地图）
 
-> Status: living — 结构变化时同步（owning 行见 `docs/agent-ops/core/doc-sync.md`）
+> Status: living — 结构变化时同步（owning 行见本地 doc-sync ownership 表）
 > 最近对照：v1.15.0 / feat/p061-sheets-kie-rows @ main 2357141（2026-12-28，P-061 修复合 main：sheets_export_service KIE 行构建（`KIE_<doc_type>` + `LineItems` 双表，unwrap_cell_value 域内 helper）+ tasks_content sheets-push 端点 `kie_schema_loader` DI 注入（S1b 裁甲，签名/OpenAPI 零变化）+ 前端 export-actions 琥珀警示态（翻转 pin 147→149）；`replaced_tasks` 语义改 distinct task 计数（路线 B e76e245）；路由守恒 58 不变；sheets_export_service 498/500 贴线）；
 > 前次对照：v1.14.0 / feat/pkie-p4-wiring @ main 31893fd（2026-12-25，P-KIE-P4 W1-W3：tasks_content 端点 7→9（/proofpack、/sheets-push）+ D9 新增 `export-actions.js`（三级按钮接线），路由守恒 56→58、冻结基线重生成；不切版，版本行沿 v1.14.0）；
 > 前次对照：v1.14.0 / feat/kie-presentation-p1 @ main 494ee96（2026-12-21，P-KIE-P1 pack v2 B6：kie 域新增 `field_bbox.py` = bbox 对齐回填叶，service_domain_map 同 commit 登记；不切版，版本行沿 v1.14.0）；
@@ -24,7 +24,7 @@
 > 事实源：`scripts/frontend_domain_map.json`（前端域/白名单/init 序列）· `backend/app/routers/`（后端域）·
 > `scripts/service_domain_map.json`（services 16 域，§2b）· `scripts/service_dependency_allowlist.json`（冻结跨域边，只减不增）·
 > `backend/tests/test_route_inventory.py`（路由守恒 58）· 各 lint 脚本（门禁规则号）
-> 规则真源：`docs/agent-ops/core/frontend.md`（前端 F1-F7 语义 / 落点义务）与 `DEVELOPMENT.md` 第 1-7 条——
+> 规则真源：本地 frontend rules（前端 F1-F7 语义 / 落点义务）与 `DEVELOPMENT.md` 第 1-7 条——
 > 本图 §5 只登记「门禁与其实现」，不复述规则文本。
 > 本图回答「模块怎么摆、依赖往哪走、跨模块怎么对接、哪些门禁在守」。语义/契约向设计见
 > `docuvision-system-design.md`，两者互补不重叠。§2/§3/§5 由 `scripts/audit_agent_ops.py` 对账（§6）。
@@ -75,8 +75,8 @@ core/ · models/ · packages/（L4 叶子；packages 独立可安装）
 | tasks | backend/app/routers/tasks.py | 6 | 任务生命周期（状态/取消/删除/页图/HITL 提交） | docuvision-system-design.md |
 | tasks_content | backend/app/routers/tasks_content.py | 9 | 任务结果内容（result/blocks/分页内容 + proofpack 下载/sheets-push） | docuvision-system-design.md |
 | trial | backend/app/routers/trial.py | 2 | GLM trial 真值比对与 HTML 报告（POST gt-diff/{task_id} + GET report） | — |
-| batch | backend/app/routers/batch.py | 9 | 批量任务管理（start/pause/resume/cancel/retry/results） | batch-ui-roadmap.md |
-| batch_export | backend/app/routers/batch_export.py | 5 | 批量导出打包 | batch-ui-roadmap.md |
+| batch | backend/app/routers/batch.py | 9 | 批量任务管理（start/pause/resume/cancel/retry/results） | archived |
+| batch_export | backend/app/routers/batch_export.py | 5 | 批量导出打包 | archived |
 | kie | backend/app/routers/kie.py | 3 | KIE 分析选项/模板 | kie.md、kie-custom-fields.md |
 | hitl | backend/app/routers/hitl.py | 3 | 人工复核队列 | docuvision-system-design.md |
 | webhooks | backend/app/routers/webhooks.py | 2 | 订阅清单/注册（WEBHOOK_ENABLED 开关 + admin-token 双守卫，fail-closed） | — |
@@ -100,11 +100,11 @@ core/ · models/ · packages/（L4 叶子；packages 独立可安装）
 | seal | backend/app/services/seal_service.py | 印章区域提取 | — | — |
 | kie | backend/app/services/kie/{KieManager,__init__,azure_schema,field_bbox,field_merge,field_validation,kie_field_metrics,kie_pages,query_fields,schema_mapping,schema_templates,text_first,value_typer}.py（13 文件） + backend/app/services/{kie_fields_update,kie_qwen_service}.py（2 文件） | KIE 字段抽取/合并/校验/模板/映射配置/指标 | kie.md、kie-custom-fields.md | — |
 | evidence | backend/app/services/evidence/{__init__,findings_schema,gate,grounding,normalize,verifier}.py（6 文件） | 证据门禁与 grounding（三闸 / V0-V6 梯 / text-first；HITL 候选以数据出口，入队在 orchestration/steps/governance 组合点——批 11 倒置，evidence->hitl 边消解） | evidence-layer.md | — |
-| hitl | backend/app/services/{hitl_policy,hitl_queue}.py（2 文件） | 人工复核策略与队列 | v1.5-roadmap.md（hitl_queue） | — |
-| batch | backend/app/services/{batch_service,batch_models,batch_runner,batch_export_service,per_order_export_service,sheets_export_service}.py（6 文件） | 批量任务管理与导出打包：数据模型（batch_models）/ 运行控制 Mixin（batch_runner：处理循环 + pause/resume/cancel + 完成回调注入点，批 8 拆出——webhook 派发经 routers/batch.py on_complete 注入，batch->infra 冻结边消解）/ Sheets 直写（sheets_export_service：映射结果行按 task_id 幂等 upsert 目标 Sheet，凭据仅参数注入）/ per-order 拆分导出（per_order_export_service：每单一 CSV 复用 render_csv，确定性文件名重跑不重文件，ERP watch 落可配置目录） | v1.5-roadmap.md | — |
+| hitl | backend/app/services/{hitl_policy,hitl_queue}.py（2 文件） | 人工复核策略与队列 | archived | — |
+| batch | backend/app/services/{batch_service,batch_models,batch_runner,batch_export_service,per_order_export_service,sheets_export_service}.py（6 文件） | 批量任务管理与导出打包：数据模型（batch_models）/ 运行控制 Mixin（batch_runner：处理循环 + pause/resume/cancel + 完成回调注入点，批 8 拆出——webhook 派发经 routers/batch.py on_complete 注入，batch->infra 冻结边消解）/ Sheets 直写（sheets_export_service：映射结果行按 task_id 幂等 upsert 目标 Sheet，凭据仅参数注入）/ per-order 拆分导出（per_order_export_service：每单一 CSV 复用 render_csv，确定性文件名重跑不重文件，ERP watch 落可配置目录） | archived | — |
 | report | backend/app/services/{export_service,export_render_docx,export_render_markdown,export_table_format,pack_export_service,proof_pack,proof_render,proof_report,proof_report_kie}.py（9 文件） | 导出与证明包：export 家族（门面 + Markdown/DOCX 渲染 Mixin + 纯格式 helper 叶，批 10 拆出）+ pack 导出 + proof_* 三件 + KIE 报告段叶（proof_report_kie，P-KIE-P4 W2） | docuvision-system-design.md §9.1 · provenance-review.md（proof_*） | — |
 | document | backend/app/services/{document_info_utils,document_profile,document_type_classifier,file_type_detector,page_text_trust,page_type_probe}.py（6 文件） | 文档画像/类型分类/文件探测 + 页面文本信任与页型探测（裁决：page 并入） | provenance-review.md（page_text_trust） | — |
-| infra | backend/app/services/{bbox_geometry,kie_default_rules,pdf_raster,pdf_tools_service,table_cell_confidence,text_first_contract,webhook_service}.py（7 文件） + backend/app/services/persistence/{__init__,analyze_job_store,queue_store}.py（3 文件） | 基础设施：PDF 光栅与工具、webhook、持久化、共享契约/度量叶（table_cell_confidence 逐格置信度量叶，批 6 迁入） | v1.5-roadmap.md、v1.7-roadmap.md（persistence）· evidence-layer.md §4.1（text_first_contract 契约） | — |
+| infra | backend/app/services/{bbox_geometry,kie_default_rules,pdf_raster,pdf_tools_service,table_cell_confidence,text_first_contract,webhook_service}.py（7 文件） + backend/app/services/persistence/{__init__,analyze_job_store,queue_store}.py（3 文件） | 基础设施：PDF 光栅与工具、webhook、持久化、共享契约/度量叶（table_cell_confidence 逐格置信度量叶，批 6 迁入） | archived · evidence-layer.md §4.1（text_first_contract 契约） | — |
 | pipeline | backend/app/services/pii_mask.py | PII 掩码（分析前敏感信息遮蔽；原管线入口 `single_file_pipeline` 已于 2026-10-24 批 1 上移 `orchestration/`，#13 反向边就此消解） | — | — |
 | trial | backend/app/services/trial/{__init__,gt_diff}.py（2 文件） | GLM trial 真值比对 | — | — |
 | accounting | backend/app/services/accounting_ingest/{__init__,models,normalizers,parsers,validators}.py（5 文件） | 会计导出摄取（P-054）：四类 CSV/XLSX → preamble/别名/数值格式归一化 → 规范化 schema + fail-loudly 校验 | — | — |
@@ -218,12 +218,12 @@ OpenAPI 全量快照：云端 pytest（上云前本机自查用 INV-2 契约冻�
 | A2 计数守恒 | §2 行数 == routers/*.py（除 __init__）数；**逐行**：端点数列 == 该文件 AST 实测（复用 `test_route_inventory._route_from_decorator`，import 失败 = ERROR）；**三条腿**：§2 端点数合计 == AST 合计 == `EXPECTED_COUNT`（58）；§3 第一列**集合** == `domains.keys()`；§3 `（N 文件）`单元格 == 展开后实际存在的文件数 | ERROR |
 | A2b services 域对账 | §2b（锚 `backend-service-domains`）三向守恒：文件列花括号展开 ↔ `service_domain_map.json` 键（shared 壳走散文行登记）↔ 磁盘 `services/**/*.py`；未映射新文件 / 幽灵条目 / 行集不符 / 域集漂移 = ERROR（fail-closed，B-2）；边列域对键 ↔ allowlist `domain_pair` **双向**对账（I-3）；共享叶散文行计数与名单 ↔ `shared_leaf_modules` 对账；S1a/S1b/S1c 判据、冻结边棘轮与 90 天时钟由 `lint_services.py` 承载（§5 S 行，经 audit 接线） | ERROR / WARN |
 | A3 基建对账 | §3 基建 5 个登记数字与名单（utils · shared · `leaf_services`（名单与 json 键 basename 一致）· `shared_state_modules`（同前）· `boot_sequence`（数量））；**登记文本以 §3 为单一源，本格不留数字副本** | ERROR |
-| A4 登记完备 | 本文件出现在 docs/README.md Architecture 节；doc-sync owning 表（`docs/agent-ops/doc-sync-ownership.md`）含 module-map.md 行；该附表本身被 docs/README.md 索引 | ERROR |
+| A4 登记完备 | 本文件出现在 docs/README.md Architecture 节；doc-sync owning 表（本地 owning 表）含 module-map.md 行 | ERROR |
 | A5 新鲜度 | 头部「最近对照」版本 vs CHANGELOG 第一个 `## [x.y.z]` 头：两侧各取前 3 段数字成元组比较，**doc < latest → WARN（含双方版本号）**；CHANGELOG 无匹配 → WARN skip；禁止字符串 rstrip 归一化 | WARN |
 | A6 孤儿登记时效 | `known_orphans` 每条须带 ISO `added`（缺失/格式错 = ERROR，fail-closed）；超过 `ORPHAN_STALE_DAYS`（90 天）仍在册 = **WARN**，要求重新裁决「接线或退役」并记入 PENDING（把"定期巡表"降为"看告警"；P-008 gap 2）——见 `frontend_coupling.py::check_orphan_staleness` | ERROR / WARN |
 | A6 测试登记 | check 4（`scripts/test_registry_audit.py`）：`backend/tests/test_registry.json` ↔ 磁盘 `test_*.py` ↔ Phase A 列表三向对账；未登记 / 幽灵条目 / CI 跑未登记测试 = ERROR，CI 侧漂移 = WARN。**check 5**（同模块 `check_stub_scope`，P-023）：`backend/tests` 内**模块级** `sys.modules[...]` 写入 = ERROR（不可解析 = fail-closed ERROR） | ERROR/WARN |
 
 刷新触发（owning 行）：新增/删除 routers 域文件或 modules 域 → 同步 §2/§3 行 + 端点数/文件数 +
 §5 门禁行 + 头部对照行。**对照行的 commit 写本 PR 的 base commit**（不是合入后的 merge commit；口径见
-kernel `docs/agent-ops/core/doc-sync.md` 机制 4）。本机命令：`python scripts/audit_agent_ops.py`（与 CI 同一实现）；
+本地 doc-sync 机制 4）。本机命令：`python scripts/audit_agent_ops.py`（与 CI 同一实现）；
 解析器回归：`python scripts/audit_agent_ops.py --selftest`。

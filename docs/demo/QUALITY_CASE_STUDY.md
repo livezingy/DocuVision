@@ -102,4 +102,4 @@ numbers? We hold ourselves to that, and this page is what the answer looks
 like.
 
 If you want to see this measurement discipline in a live session, see
-[TRIAL_DEMO.md](TRIAL_DEMO.md).
+trial demo script (local).

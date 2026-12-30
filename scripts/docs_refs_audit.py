@@ -144,9 +144,7 @@ EXEMPT: tuple[tuple[str, str], ...] = (
     ("CHANGELOG.md", "release history: cites every removal by design"),
     ("docs/release/**", "release notes / frozen cloud checklists"),
     ("docs/R&D/**", "decision log: records what was retired and why"),
-    ("docs/agent-ops/**", "rules and operations records"),
     ("test_data/acceptance/**", "frozen acceptance checklists and the UI matrix"),
-    ("docs/architecture/v1.*-roadmap.md", "archived roadmap"),
     ("docs/architecture/pp-structurev3-fix-plan.md", "pre-v1.8 fix analysis (history)"),
 )
 
@@ -388,7 +386,7 @@ def selftest_cases() -> list[tuple[str, bool]]:
     ok("exempt: release notes / changelog / decision log",
        all(_exempt_reason(p) for p in (
            "docs/release/RELEASE_1.4_NOTES.md", "CHANGELOG.md", "docs/R&D/PENDING.md",
-           "test_data/acceptance/UI_VERIFICATION_MATRIX.md", "docs/agent-ops/core/testing.md")))
+           "test_data/acceptance/UI_VERIFICATION_MATRIX.md")))
     ok("exempt: living docs are scanned",
        all(_exempt_reason(p) is None for p in (
            "README.md", "docs/architecture/shared-ui-shell.md", "docs/demo/TRIAL_DEMO.md",

@@ -16,11 +16,16 @@ gitignored local pointer or the environment:
   3. ``.local/local-only-snapshot.path`` (single line, absolute path)
 
 Modes:
-  --hook     post-checkout / post-merge: report + auto-restore; exit 0 unless
-             the restore itself fails (hooks must never block)
-  --check    verify only; exit 1 when anything is missing or drifted
-  --restore  verify + restore; exit 0 on success, 1 if the restore is incomplete
+  --hook     post-checkout / post-merge: restore MISSING files, report drift;
+             exit 0 unless the restore itself fails (hooks must never block)
+  --check    verify only; exit 1 only when files are MISSING (actionable)
+  --restore  restore missing files; exit 0 on success, 1 if incomplete
   --selftest offline selftest on throwaway directories
+
+Semantics: the snapshot is a frozen manifest, so content drift is EXPECTED
+(the kernel evolves between archive batches - re-archive to refresh the
+manifest, never auto-reverted). Only absence is an incident: presence is the
+invariant, content is not.
 """
 
 from __future__ import annotations
@@ -103,22 +108,25 @@ def restore(snapshot: Path, rels: list[str], repo_root: Path) -> int:
 def run(mode: str, snapshot: Path, repo_root: Path = REPO_ROOT) -> int:
     missing, drifted = survey(snapshot, repo_root)
     total = len(parse_manifest(snapshot))
-    bad = missing + drifted
-    if not bad:
-        print(f"[local-only] profile {total}/{total} OK ({snapshot})")
+    if drifted:
+        print(f"[local-only] {len(drifted)} file(s) drifted vs frozen snapshot "
+              f"(expected between archive batches, not reverted): "
+              f"{', '.join(drifted[:3])}" + (" ..." if len(drifted) > 3 else ""))
+    if not missing:
+        if not drifted:
+            print(f"[local-only] profile {total}/{total} OK ({snapshot})")
         return 0
-    preview = ", ".join(bad[:3]) + (" ..." if len(bad) > 3 else "")
+    preview = ", ".join(missing[:3]) + (" ..." if len(missing) > 3 else "")
     if mode == "check":
-        print(f"[local-only] {len(missing)} missing, {len(drifted)} drifted of {total}: {preview}")
+        print(f"[local-only] {len(missing)} of {total} MISSING: {preview}")
         print("[local-only] restore with: python scripts/local_only_presence.py --restore")
         return 1
-    restore(snapshot, bad, repo_root)
-    still_missing, still_drifted = survey(snapshot, repo_root)
-    leftover = still_missing + still_drifted
-    if leftover:
-        print(f"[local-only] ERROR restore incomplete: {', '.join(leftover[:3])}")
+    restore(snapshot, missing, repo_root)
+    still_missing, _ = survey(snapshot, repo_root)
+    if still_missing:
+        print(f"[local-only] ERROR restore incomplete: {', '.join(still_missing[:3])}")
         return 1
-    print(f"[local-only] restored {len(bad)} file(s) from {snapshot}: {preview}")
+    print(f"[local-only] restored {len(missing)} file(s) from {snapshot}: {preview}")
     return 0
 
 

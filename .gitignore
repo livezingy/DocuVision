@@ -278,6 +278,7 @@ test_data/**/*.tif
 scripts/*
 !scripts/sync_agent_rules.py
 !scripts/audit_agent_ops.py
+!scripts/local_only_guard.py
 !scripts/test_registry_audit.py
 !scripts/docs_refs_audit.py
 !scripts/assets_manifest_audit.py

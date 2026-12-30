@@ -1,0 +1,10 @@
+#!/bin/sh
+# Advisory guard (hygiene-2026, incident 2026-12-30): a checkout crossing the
+# untrack boundary can silently delete the untracked local-only rules profile.
+# Re-verify against the archive manifest and restore what went missing.
+# Always exits 0 - hooks must never block. See scripts/local_only_presence.py.
+here="$(cd "$(dirname "$0")" && pwd)"
+root="$(cd "$here/.." && pwd)"
+if command -v python >/dev/null 2>&1; then py=python; else py=python3; fi
+"$py" "$root/local_only_presence.py" --hook
+exit 0

@@ -3,9 +3,9 @@
 > 每次会话开始时检查本文件——可见"有 N 条结论待确认"。
 > 结论确认后：晋升 `docs/architecture/`，然后从本清单移除。
 
-## 待确认（本区共 **22** 条）
+## 待确认（本区共 **23** 条）
 
-- **机检索引（勿手改）**：`P-008` `P-011` `P-015` `P-017` `P-018` `P-020` `P-023` `P-024` `P-025` `P-026` `P-027` `P-033` `P-034` `P-035` `P-036` `P-037` `P-038` `P-047` `P-048` `P-049` `P-054` `P-061` `R-004-L1`
+- **机检索引（勿手改）**：`P-008` `P-011` `P-015` `P-017` `P-018` `P-020` `P-023` `P-024` `P-025` `P-026` `P-027` `P-033` `P-034` `P-035` `P-036` `P-037` `P-038` `P-047` `P-048` `P-049` `P-054` `P-061` `P-062` `R-004-L1`
 - **状态是单一事实源**：每条标题下首行的 `> status: <open|decided|landed|retained> · since: YYYY-MM-DD`。
   状态计数与 90 天滞留 WARN 由 `scripts/audit_agent_ops.py`（门禁 **DOC-3**）输出——**本抬头不再手写统计副本**
   （P-019 单源化教训（该条已结并移除，见上行历史）：数字副本必漂，清账前此处曾把 5 条已结条目计在"待裁决"）。
@@ -102,5 +102,9 @@
 
 ### P-061 · Sheets Push 在 Invoice/Receipt KIE 结果上恒写 0 行（假成功）——已修复落地（2026-12-27 发现，2026-12-28 修复合 main）
 > status: landed · since: 2026-12-28
+> 正文已移出公开仓（DOC-3 元数据骨架；完整决策日志见本地 `.local/PENDING.md`）。
+
+### P-062 · docs tooling: rules sync audit runs locally only (CI skips when the profile is not in checkout)（2026-12-30 登记，PR #156 落地同日改列 retained）
+> status: retained · since: 2026-12-30
 > 正文已移出公开仓（DOC-3 元数据骨架；完整决策日志见本地 `.local/PENDING.md`）。
 

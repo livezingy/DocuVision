@@ -28,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **docs housekeeping (PR #156)**: operations guides and tooling profiles moved to local-only
+  storage; no code or contract changes. Adds the reverse-invariant guard `scripts/local_only_guard.py`
+  (a local-only path re-tracked into the git index fails the audit); the rules-sync audit skips with
+  a WARN when the profile is not present in a checkout.
+
 - **`replaced_tasks` on sheets-push reports the tasks actually replaced (route B, Ying 2026-12-28)**:
   `_upsert_rows` previously returned `len(current_task_ids)` whenever the worksheet header already
   existed, so a push matching zero existing rows answered `1` — this tripped the AC6 Cloud probe

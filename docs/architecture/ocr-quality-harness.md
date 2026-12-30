@@ -1,7 +1,7 @@
 # OCR 质量测量 Harness — 规格与口径
 
 > 最近对照：v1.9.0 / commit 3fd4d11（2026-09-26）
-> 归属：本文件是 `scripts/measure/**` 的 owning doc（见 `../agent-ops/doc-sync-ownership.md`）；改**规格与口径**同步本文，改实现无须。
+> 归属：本文件是 `scripts/measure/**` 的 owning doc（见本地 owning 表）；改**规格与口径**同步本文，改实现无须。
 > 事实源分层：**口径与设计点**在本文件；**机器可读常量**（阈值 / 退化参数 / 列序）留在 `scripts/measure/*.py` 常量内，本文不复制取值表。
 > 晋升记录：自 PENDING P-020 / P-018 晋升（2026-09-26），替代两份 local-only 过渡稿（`ocr-quality-measurement-harness.md` 提案与
 > `ocr-quality-measurement-design.md` 设计稿，已删除）；原始执行包与云端读数载体仍在 `docs/R&D/`（local-only，见 §8）。

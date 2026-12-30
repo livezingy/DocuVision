@@ -156,10 +156,10 @@ docs/_build/
 site/
 
 # User-requested local-only directories
-# Cursor：共享规则进仓库，其余 .cursor 下内容仍本地忽略
 .cursor/*
-!.cursor/rules/
-!.cursor/rules/**
+.codebuddy/
+.zcode/
+/AGENTS.md
 .devcontainer/
 .qoder/
 .vscode/
@@ -181,8 +181,6 @@ docs/*
 !docs/demo/**
 !docs/release/
 !docs/release/**
-!docs/agent-ops/
-!docs/agent-ops/**
 !docs/integrations/
 !docs/integrations/**
 !docs/R&D/
@@ -345,7 +343,6 @@ test_data/fonts/
 .local/
 docs-private/
 bus-refs.md
-docs/agent-ops/glm-sandbox-patch.md
 
 # Staging intermediates stay untracked (`git rm --cached` 2026-09-17). This MUST stay last:
 # the `!test_data/testfiles/**` negations above re-include every PDF, so the earlier

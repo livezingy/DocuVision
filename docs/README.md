@@ -20,18 +20,13 @@ Start with [architecture/module-map.md](architecture/module-map.md) for the curr
 2. [architecture/kie.md](architecture/kie.md) — KIE contract (Qwen2.5-VL)
 3. [architecture/kie-custom-fields.md](architecture/kie-custom-fields.md) — custom KIE query fields
 4. [architecture/shared-ui-shell.md](architecture/shared-ui-shell.md) — Shared UI shell (Pro; Lite retired in v1.8)
-5. [architecture/batch-ui-roadmap.md](architecture/batch-ui-roadmap.md) — Batch UI roadmap
-6. [architecture/v1.5-roadmap.md](architecture/v1.5-roadmap.md) — v1.5 leftovers (searchable PDF, AcroForm, mail)
-7. [architecture/v1.6-roadmap.md](architecture/v1.6-roadmap.md) — v1.6.0 shipped (figure baseline + artifact pack; ZIP contract in system-design §9.1)
-8. [architecture/v1.7-roadmap.md](architecture/v1.7-roadmap.md) — v1.7.0 shipped (Pro single-task result persistence; tag v1.7.0 cut 2026-09-07)
-9. [architecture/main-tracked-issues.md](architecture/main-tracked-issues.md) — lightweight backlog (code wins on conflict)
-10. [architecture/pp-structurev3-official-findings.md](architecture/pp-structurev3-official-findings.md) — PP-StructureV3/Qwen2.5-VL 官方能力依据（reading order / LAYOUT_TYPES / caption / header / glyph / **§6 表格几何与方向校正（180° 类）+ ISSUE 格式问题点**）
-11. [architecture/pp-structurev3-fix-plan.md](architecture/pp-structurev3-fix-plan.md) — 基于官方依据的 4 个问题点修复规划（F1-F4）
-12. [architecture/module-map.md](architecture/module-map.md) — module map: backend router domains × frontend module domains, dependency laws, gate inventory (P-004)
-13. [architecture/v1.9-roadmap.md](architecture/v1.9-roadmap.md) — v1.9 **立项**（2026-09-20，前端批次：P-007 方案 B / 巨函数切分 / JSDoc+tsc 评估 / 两个孤儿 wire-or-retire）
-14. [architecture/doc-governance.md](architecture/doc-governance.md) — 文档治理门禁（**DOC-1** 墓碑前缀 / **DOC-2** 路径漂移 / **DOC-3** PENDING 滞留与元数据；规则文本在此，清单真源在 `scripts/docs_refs_audit.py`；晋升自 PENDING P-022（2026-09-25）与 P-025（2026-09-26））
-15. [architecture/ocr-quality-harness.md](architecture/ocr-quality-harness.md) — OCR 质量测量 harness 规格与口径（指标族 / 钉死设计点 D2·D7·D8·D-A / base A-B 坐标系与回归哨兵；**实现 local-only、不入库**；晋升自 PENDING P-020 + P-018，2026-09-26）
-16. [architecture/evidence-layer.md](architecture/evidence-layer.md) — Evidence layer（P-029）：证据接地抽取校验层——三闸（quote 接地 / hedge 保真 / 槽完整性）、V0-V6 归一梯、fail-closed 门禁与金样棘轮哨兵；权威契约在 `backend/tests/evidence/`
+5. [architecture/main-tracked-issues.md](architecture/main-tracked-issues.md) — lightweight backlog (code wins on conflict)
+6. [architecture/pp-structurev3-official-findings.md](architecture/pp-structurev3-official-findings.md) — PP-StructureV3/Qwen2.5-VL 官方能力依据（reading order / LAYOUT_TYPES / caption / header / glyph / **§6 表格几何与方向校正（180° 类）+ ISSUE 格式问题点**）
+7. [architecture/pp-structurev3-fix-plan.md](architecture/pp-structurev3-fix-plan.md) — 基于官方依据的 4 个问题点修复规划（F1-F4）
+8. [architecture/module-map.md](architecture/module-map.md) — module map: backend router domains × frontend module domains, dependency laws, gate inventory (P-004)
+9. [architecture/doc-governance.md](architecture/doc-governance.md) — 文档治理门禁（**DOC-1** 墓碑前缀 / **DOC-2** 路径漂移 / **DOC-3** PENDING 滞留与元数据；规则文本在此，清单真源在 `scripts/docs_refs_audit.py`；晋升自 PENDING P-022（2026-09-25）与 P-025（2026-09-26））
+10. [architecture/ocr-quality-harness.md](architecture/ocr-quality-harness.md) — OCR 质量测量 harness 规格与口径（指标族 / 钉死设计点 D2·D7·D8·D-A / base A-B 坐标系与回归哨兵；**实现 local-only、不入库**；晋升自 PENDING P-020 + P-018，2026-09-26）
+11. [architecture/evidence-layer.md](architecture/evidence-layer.md) — Evidence layer（P-029）：证据接地抽取校验层——三闸（quote 接地 / hedge 保真 / 槽完整性）、V0-V6 归一梯、fail-closed 门禁与金样棘轮哨兵；权威契约在 `backend/tests/evidence/`
 
 ## Validation and QA
 
@@ -76,19 +71,6 @@ Start with [architecture/module-map.md](architecture/module-map.md) for the curr
 | **append-only** | Add entries only (`KIE_TEST_RUN_TRACKER.md`) |
 | **local only** | Never commit (`test_data/local/`, `*Upwork*`, `docs/R&D/*` except `R&D/README.md` and redacted `R&D/PENDING.md`, `.local/`) |
 
-## Agent-ops (multi-agent rules)
-
-| Doc | Purpose |
-|-----|---------|
-| [agent-ops/core/constraints.md](agent-ops/core/constraints.md) | Shared constraints (single source of truth) |
-| [agent-ops/core/environment.md](agent-ops/core/environment.md) | Environment facts |
-| [agent-ops/core/testing.md](agent-ops/core/testing.md) | Testing & validation rules |
-| [agent-ops/core/doc-sync.md](agent-ops/core/doc-sync.md) | Doc sync mechanisms |
-| [agent-ops/doc-sync-ownership.md](agent-ops/doc-sync-ownership.md) | 归属表（`doc-sync.md` 机制 2 附表：改哪个模块 → 同步哪个文档） |
-| [agent-ops/core/frontend.md](agent-ops/core/frontend.md) | Frontend architecture rules (F1-F7, module landing, whitelist registry, known orphans) |
-| [agent-ops/core/agents.md](agent-ops/core/agents.md) | Agent roster (role/mapping) |
-| [../AGENTS.md](../AGENTS.md) | Multi-agent rules entrypoint |
-
 ## R&D (local notes)
 
 Exploratory drafts: [R&D/README.md](R&D/README.md) — not authoritative; promote conclusions into `architecture/` when stable.
@@ -111,7 +93,5 @@ New features: add **contract tests** first; extend `MERGE_MAIN_v*.md` only at re
 
 ## Demo
 
-- [demo/TRIAL_DEMO.md](demo/TRIAL_DEMO.md)
 - [demo/SAMPLES.md](demo/SAMPLES.md)
-- [demo/TRIAL_REMOTE_60MIN.md](demo/TRIAL_REMOTE_60MIN.md) — remote 1-hour diagnostic trial: timeboxed script and cloud acceptance criteria (bring-up / cleanup via add-on)
 - [demo/QUALITY_CASE_STUDY.md](demo/QUALITY_CASE_STUDY.md) — public case study: a silent coordinate bug found by measurement, fixed, and locked by contract tests

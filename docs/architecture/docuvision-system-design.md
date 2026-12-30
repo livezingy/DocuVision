@@ -911,7 +911,7 @@ Pro Content 子 Tab 中另有两项 **演示用** Tab，由 [`frontend/shared/ui
 1. 编辑 `frontend/shared/ui-features.js`，将 `contentTabs.transactions` 与 `contentTabs.mapped` 设为 `true`。
 2. 确认 Pro（`frontend/index.html`）在 `demo-postprocess.js` 之前引入 `ui-features.js`；HTML 中对应 Tab 带 `hidden`，由 `applyContentTabFeatures()` 在页面 init 时移除 hidden。
 3. 确认 `demo-postprocess.js` 已加载；Mapped 依赖 `loadMappingConfig()` 默认路径下的 mapping JSON。
-4. 更新 [`docs/demo/TRIAL_DEMO.md`](../demo/TRIAL_DEMO.md) 演示脚本，重新加入 Transactions / Mapped 演示环节。
+4. 更新本地 trial script，重新加入 Transactions / Mapped 演示环节。
 
 ### 9.3 调试模式（服务级开关）
 
@@ -1030,7 +1030,7 @@ GET /api/v1/jobs/{job_id}/debug
 **不包含**（明确推迟，避免 scope 膨胀）：
 
 - 用户**自定义 fields / 动态 schema**（见下节 v1.1）
-- Batch Processing **产品化 UI**、多页 PDF KIE（**v1.2.0 已交付**；见 [batch-ui-roadmap.md](./batch-ui-roadmap.md)、[RELEASE_1.2_NOTES.md](../release/RELEASE_1.2_NOTES.md)）
+- Batch Processing **产品化 UI**、多页 PDF KIE（**v1.2.0 已交付**；见 [RELEASE_1.2_NOTES.md](../release/RELEASE_1.2_NOTES.md)）
 - 字段 bbox / 画布联动等产品化增强（仍推迟）
 - `PP-DocTranslation`、PaddleOCR-VL 长文档问答（见「明确不在范围」）
 

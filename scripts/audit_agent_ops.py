@@ -23,6 +23,7 @@ from __future__ import annotations
 import ast
 import json
 import re
+import subprocess
 import sys
 from datetime import date, datetime
 from pathlib import Path
@@ -339,9 +340,9 @@ def check_module_map() -> list[dict]:
          "module-map.md not registered in docs/README.md Architecture section"),
         ("docs/agent-ops/doc-sync-ownership.md", "module-map.md",
          "module-map.md not registered in the doc-sync owning table"),
-        ("docs/README.md", "doc-sync-ownership.md",
-         "doc-sync-ownership.md not registered in docs/README.md"),
     ):
+        if not (REPO_ROOT / rel).exists():
+            continue  # local-only profile (doc-sync-ownership) not in checkout
         try:
             content = (REPO_ROOT / rel).read_text(encoding="utf-8")
         except OSError:
@@ -431,8 +432,33 @@ def run_selftest() -> int:
 
 
 def check_agent_rules() -> list[dict]:
-    """Re-render each agent copy and compare to disk. Returns ERROR issues."""
+    """Re-render each agent copy and compare to disk. Returns ERROR issues.
+
+    Structural discrimination (no CI env vars): when neither the kernel nor any
+    generated copy is in the checkout (the intended untracked state), skip with a
+    single WARN issue; when only the kernel is missing, that is an inconsistency
+    (incident state) -> ERROR; otherwise do the full comparison.
+    """
     issues: list[dict] = []
+    kernel_dir = REPO_ROOT / "docs" / "agent-ops" / "core"
+    copy_paths = [
+        cfg["dir"] / spec["out"]
+        for cfg in sync_mod.AGENTS.values() for spec in cfg["files"]
+    ]
+    copies_present = any(p.exists() for p in copy_paths)
+    if not kernel_dir.exists():
+        if not copies_present:
+            # Untracked state: rules profile deliberately kept out of the checkout.
+            issues.append({"check": "agent-rules", "level": "WARN",
+                           "path": "docs/agent-ops/core",
+                           "msg": "agent-rules check skipped: rules profile not in checkout "
+                                  "(intended local-only state)"})
+            return issues
+        issues.append({"check": "agent-rules", "level": "ERROR",
+                       "path": "docs/agent-ops/core",
+                       "msg": "kernel missing while generated copies exist; restore kernel "
+                              "or investigate checkout state"})
+        return issues
     for cfg in sync_mod.AGENTS.values():
         for spec in cfg["files"]:
             out_path = cfg["dir"] / spec["out"]
@@ -448,11 +474,44 @@ def check_agent_rules() -> list[dict]:
     return issues
 
 
+LOCAL_ONLY_DIRS = ("docs/agent-ops/", ".cursor/rules/", ".codebuddy/rules/", ".zcode/rules/")
+LOCAL_ONLY_FILES = ("AGENTS.md",)
+
+
+def check_local_only_untracked() -> list[dict]:
+    """Reverse invariant (hygiene-2026): the decision points moved to local-only must
+    stay OUT of the public tree. A later ``git add -f`` that re-tracks them would pass
+    the full-comparison branch (a consistent re-add), so assert against the git index
+    directly. Bounded subprocess: fixed argv, no shell, no user input."""
+    issues: list[dict] = []
+    try:
+        tracked = subprocess.run(
+            ["git", "ls-files"], capture_output=True, text=True, check=True,
+            cwd=REPO_ROOT,
+        ).stdout.splitlines()
+    except (OSError, subprocess.SubprocessError) as exc:
+        return [{"check": "local-only", "level": "ERROR", "path": "(git index)",
+                 "msg": f"cannot verify local-only untracked invariant: {exc}"}]
+    for prefix in LOCAL_ONLY_DIRS:
+        hits = [p for p in tracked if p.startswith(prefix)]
+        if hits:
+            issues.append({"check": "local-only", "level": "ERROR", "path": hits[0],
+                           "msg": (f"tracked path violates local-only decision ({prefix}): "
+                                   f"untrack it (git rm --cached) or restore the exemption")})
+    for filename in LOCAL_ONLY_FILES:
+        if filename in tracked:
+            issues.append({"check": "local-only", "level": "ERROR", "path": filename,
+                           "msg": "tracked file violates local-only decision; "
+                                  "untrack it (git rm --cached)"})
+    return issues
+
+
 def main() -> int:
     argv = sys.argv[1:]
     if "--selftest" in argv:
         return run_selftest()
-    issues = (check_agent_rules() + docs_refs.check_doc_drift() + docs_refs.check_retired_refs()
+    issues = (check_agent_rules() + check_local_only_untracked()
+              + docs_refs.check_doc_drift() + docs_refs.check_retired_refs()
               + docs_refs.check_pending_staleness()
               + check_module_map() + test_registry.check_test_registry()
               + test_registry.check_stub_scope() + unit_pin.check_unit_pin()

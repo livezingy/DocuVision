@@ -69,7 +69,7 @@ REPO_DIR=/path/to/DocuVision bash cloud_round_test.sh   # 仓库非默认位置�
 4. **通道自证先行**：ON 侧服务日志必须有通道锚行、OFF 侧必须为 0——**无通道自证的 on/off 结论无效**
    （P-034 第 2 轮教训：通道未证 ⇒ prompt 失效结论不成立）。
 
-## 纪律（与 AGENTS.md 红线一致）
+## 纪律（与本地规则红线一致）
 
 - 本机无 GPU ⇒ **不宣称云端已验证**：只有本脚本产物（tar.gz 内七件齐）解包核验后，读数方可登记；
   产物须落 `docs/R&D/runs/<ID>/` 并同批更新 `docs/R&D/README.md` runs 索引

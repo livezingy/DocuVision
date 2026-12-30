@@ -72,7 +72,7 @@ DocuVision/
 ├── backend/           # FastAPI Pro app (:8000), orchestrator, PaddleX, Qwen KIE
 ├── frontend/          # Pro static SPA
 ├── packages/docuvision-core/  # Shared utils + table column mapping
-├── scripts/           # Audit gates (agent-ops, docs-refs, frontend baseline) + cloud evidence scripts
+├── scripts/           # Audit gates (docs-refs, frontend baseline) + cloud evidence scripts
 ├── docs/
 │   ├── architecture/  # Design specs, media, cloud validation
 │   ├── integrations/  # n8n templates, webhook events, REST API reference
@@ -115,7 +115,7 @@ Limitations: [Known limitations](docs/release/KNOWN_LIMITATIONS.md).
    The frontend defaults to `http://localhost:8000/api/v1`; adjust `frontend/app.js` if needed.
 5. **Open the UI**: open or serve `frontend/index.html`.
 6. **Optional — Google Sheets push (trial)**: share your sheet with the operator's service account; see [sheets-credentials-setup.md](docs/sheets-credentials-setup.md).
-7. **Optional — trial / integrations**: [trial demo pack](docs/demo/TRIAL_DEMO.md) · [n8n templates](docs/integrations/n8n/README.md) · [webhook events](docs/integrations/webhook-events.md).
+7. **Optional — trial / integrations**: [n8n templates](docs/integrations/n8n/README.md) · [webhook events](docs/integrations/webhook-events.md).
 8. **Cloud / KIE regression** (optional): see [docs/architecture/CLOUD_VALIDATION.md](docs/architecture/CLOUD_VALIDATION.md) and [docs/architecture/kie.md](docs/architecture/kie.md).
 9. **Release notes**: [CHANGELOG.md](CHANGELOG.md) (latest: v1.15.0) · [Known limitations](docs/release/KNOWN_LIMITATIONS.md) · KIE regression: [CLOUD_VALIDATION.md](docs/architecture/CLOUD_VALIDATION.md)
 

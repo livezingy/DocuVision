@@ -1,0 +1,41 @@
+#!/bin/sh
+# Reminder hook: .cursor/rules/004* edited but .GLM derived file not synced.
+# Non-blocking (advisory): prints a reminder, never rejects the commit.
+# Skips entirely unless a 004* rule file is staged.
+
+stamp_re='<!-- sync: [0-9]{4}-[0-9]{2}-[0-9]{2} -->'
+
+staged_004=$(git diff --cached --name-only --diff-filter=ACMR | grep '^\.cursor/rules/004.*\.mdc$' || true)
+[ -z "$staged_004" ] && exit 0
+
+derived=".GLM/rules/003-project.md"
+
+latest=""
+for f in .cursor/rules/004*.mdc; do
+    [ -f "$f" ] || continue
+    s=$(grep -o '<!-- sync: [0-9-]* -->' "$f" | head -1 | grep -o '[0-9-]\{10\}')
+    [ -n "$s" ] || continue
+    if [ -z "$latest" ] || [ "$s" \> "$latest" ]; then latest="$s"; fi
+done
+
+dstamp=""
+if [ -f "$derived" ]; then
+    dstamp=$(grep -o '<!-- sync: [0-9-]* -->' "$derived" | head -1 | grep -o '[0-9-]\{10\}')
+fi
+
+if [ "$latest" != "$dstamp" ]; then
+    echo ""
+    echo "==================================================================="
+    echo "[SYNC REMINDER] .cursor/rules/004* staged (truth source changed):"
+    echo "$staged_004"
+    echo ""
+    echo "  truth stamp: ${latest:-<none>}   derived (.GLM) stamp: ${dstamp:-<none>}"
+    echo "  -> Sync .GLM/rules/003-project.md if content changed, then"
+    echo "     update BOTH stamps to the same date."
+    echo "  -> Check anytime: python D:/3_PROJECTS/shared/scripts/check_rule_sync.py"
+    echo "  (Advisory only; commit proceeds. Stage .GLM file too if synced.)"
+    echo "==================================================================="
+    echo ""
+fi
+
+exit 0

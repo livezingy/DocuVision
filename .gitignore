@@ -179,6 +179,10 @@ docs/*
 !docs/architecture/media/**
 !docs/demo/
 !docs/demo/**
+# hygiene-2026 (PR #156): roadmap + trial guides are local-only now; keep them out
+# of the index so a bulk add cannot silently re-track them
+docs/architecture/*-roadmap.md
+docs/demo/TRIAL_*.md
 !docs/release/
 !docs/release/**
 !docs/integrations/

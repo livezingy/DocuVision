@@ -130,3 +130,11 @@ agent-ops-audit.yml、kie-phase-a.yml），把"被动漂移"改成"显式升级"
 检查从**提示**变成**阻塞**，直推 main 被 ruleset 拒绝，一切改动走 feature 分支 + PR。
 因此"让每条 workflow 只在改动能翻转其判决时触发"的旧原则对 **PR** 不再适用（与 required checks 不兼容，
 见上文），对 **push** 仍然成立；每个 PR 的等待成本 = 最慢一条检查（实测 `e2e` 45s 热）。
+
+## 双仓分工（公开仓 / 私有仓）
+
+- **分工**：公开仓 = 交付/审计面（源码、架构文档、release 履约链）；私有仓 = 运营方法论 + local-only docs（agent-ops kernel 及副本、roadmap、trial、归档）。
+- **推送顺序**：涉及双仓的变更**先私有后公开**；私有 push + 克隆复核通过前不得动公开仓。
+- **指针纪律**：公开仓任何文件不得出现私有仓路径/URL/仓库名；私有仓允许引用公开 commit hash。
+- **`--cached` 件义务**：rules 转 local-only 后，改动 kernel/副本仍须本机跑 `python scripts/sync_agent_rules.py --check` + `python scripts/audit_agent_ops.py` 并贴输出（CI 已不覆盖此面）。
+- **归档纪律**：私有仓归档 = frozen 快照，只追加批次；`manifest.sha256` 随批更新。

@@ -1,0 +1,47 @@
+#!/bin/sh
+# Advisory reminder hook (hygiene-2026 follow-up): warn when a push carries
+# changes to public-tracked coupling scripts whose correctness depends on the
+# local-only rules profile / private archive. Never blocks the push.
+#
+# Coupling list MUST stay in sync with
+# docs/agent-ops/operations.md §双仓分工 "跨仓影响判定义务".
+
+coupling="scripts/sync_agent_rules.py scripts/audit_agent_ops.py scripts/local_only_presence.py"
+
+touched=""
+while read -r _lref local_sha _rref remote_sha; do
+    if [ "$remote_sha" = "0000000000000000000000000000000000000000" ]; then
+        base="$(git merge-base "$local_sha" origin/main 2>/dev/null || true)"
+        [ -z "$base" ] && base="$local_sha"
+        range="$base..$local_sha"
+    else
+        range="$remote_sha..$local_sha"
+    fi
+    for f in $(git diff --name-only "$range" 2>/dev/null || true); do
+        case " $coupling " in
+            *" $f "*) touched="$touched
+$f" ;;
+        esac
+    done
+done
+
+touched="$(printf '%s\n' "$touched" | sed '/^$/d' | sort -u)"
+
+if [ -n "$touched" ]; then
+    echo ""
+    echo "==================================================================="
+    echo "[CROSS-REPO REMINDER] this push changes coupling script(s):"
+    echo "$touched"
+    echo ""
+    echo "  Public-tracked but depend on the local-only rules profile / private"
+    echo "  archive. Before/after pushing, verify locally:"
+    echo "    python scripts/sync_agent_rules.py --check"
+    echo "    python scripts/audit_agent_ops.py"
+    echo "  If the local-only kernel/archive must change too: follow 'private"
+    echo "  first' order and add the private pair commit."
+    echo "  (Advisory only; push proceeds.)"
+    echo "==================================================================="
+    echo ""
+fi
+
+exit 0

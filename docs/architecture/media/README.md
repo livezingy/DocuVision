@@ -2,6 +2,8 @@
 
 > Media plan for the root [README.md](../../README.md). The README links committed files only; pending rows stay commented or annotated there until recorded.
 >
+> **2026-12-31 (walkthrough MP4)**: The walkthrough slot is revived as a committed MP4 — `docuvision-walkthrough.mp4` (54.5s, 1080p30, H.264, silent, 3.4 MB) replaces G1–G3 GIFs in the root README. Inline playback uses a `user-attachments` attachment URL (GitHub does not render committed-file MP4s as players); the committed file stays as the downloadable source of truth. GIF plan (M1–M5) remains retired.
+>
 > **2026-12-27 (README refresh v1.15)**: GIF recording plan for M1–M5 is **retired** — the README moves to high-resolution stills (gallery strategy: one shooting session feeds both the Upwork Catalog and the README). The recording guide below is kept for reference; slots can be revived by flipping status back.
 >
 > **Lite retired in v1.8**: G4 (`DocVision_Lite.gif`) removed from plan and repo.
@@ -10,9 +12,10 @@
 
 | ID | File | Scenario | Status |
 |----|------|----------|--------|
-| G1 | `DocVision_table.gif` | Layout → Tables | **In repo** (README) |
-| G2 | `DocVision_receipt.gif` | Receipt KIE → Fields | **In repo** (README) |
-| G3 | `DocVision_Invoice.gif` | Invoice KIE → Fields | **In repo** (README) |
+| V1 | `docuvision-walkthrough.mp4` | Invoice + receipt KIE walkthrough (v1.15 UI: fields, validation, tables, Proof Pack, Sheets, Review List) | **In repo** (README) — inline player via `user-attachments/assets/580cf0e4-bbd9-4ff0-a9dd-d371231b7208` (2026-12-31) |
+| G1 | `DocVision_table.gif` | Layout → Tables | **Retired** (2026-12-31, superseded by V1 MP4) — file kept in repo, unlinked |
+| G2 | `DocVision_receipt.gif` | Receipt KIE → Fields | **Retired** (2026-12-31, superseded by V1 MP4) — file kept in repo, unlinked |
+| G3 | `DocVision_Invoice.gif` | Invoice KIE → Fields | **Retired** (2026-12-31, superseded by V1 MP4) — file kept in repo, unlinked |
 | G4 | `DocVision_Lite.gif` | Lite walkthrough | Removed (Lite retired v1.8) |
 | G5 | `M1_pro_map_bank_statement.gif` | Table mapping — bank statement | **Retired** (2026-12-27, stills strategy) |
 | G6 | `M2_pro_map_invoice_line_items.gif` | Table mapping — invoice lines | **Retired** (2026-12-27, stills strategy) |
@@ -41,13 +44,13 @@ Do **not** record: Settings (disabled), searchable PDF API (`501`).
 
 ---
 
-## Pro — in repo (G1–G3)
+## Pro — retired (G1–G3, superseded by V1 MP4 2026-12-31)
 
 | File | Scenario | Notes |
 |------|----------|-------|
-| `DocVision_table.gif` | Layout analysis + tables | Existing walkthrough |
-| `DocVision_receipt.gif` | Receipt KIE | Prefer &lt;5 MB if re-encoded |
-| `DocVision_Invoice.gif` | Invoice KIE | Prefer &lt;5 MB if re-encoded |
+| `DocVision_table.gif` | Layout analysis + tables | Pre-v1.15 recording (2026-05-18); unlinked |
+| `DocVision_receipt.gif` | Receipt KIE | Pre-v1.15 recording (2026-05-18); unlinked |
+| `DocVision_Invoice.gif` | Invoice KIE | Pre-v1.15 recording (2026-05-18); unlinked |
 
 ---
 

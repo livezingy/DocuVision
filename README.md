@@ -16,21 +16,19 @@ The web UI is a static single-page app under `frontend/` (no Node build). Layout
 
 ![DocuVision annotated UI overview — 1 top navigation, 2 upload + processing queue, 3 run analysis / options, 4 document preview + pagination, 5 results: fields, items, validation, 6 status bar](docs/architecture/media/docuvision-ui-annotated.png)
 
-### Examples (recorded walkthroughs)
+### Example (recorded walkthrough)
 
-**Layout analysis**
+https://github.com/user-attachments/assets/580cf0e4-bbd9-4ff0-a9dd-d371231b7208
 
-![DocuVision process image with table](docs/architecture/media/DocVision_table.gif)
+54.5s · 1080p · silent (burned-in English captions) · 3.4 MB. One continuous session: upload an invoice, choose the Invoice schema, and inspect field-to-source traceability, deterministic conservation validation, detected tables, an audit-ready Proof Pack download, and a one-click push to Google Sheets. A second receipt run shows a failing check flagged in the Review List and routed straight to the failing rule — never silently corrected.
 
-**Receipt KIE**
+| Time | Scenario |
+|---|---|
+| 0:00–0:30 | Invoice KIE — upload, schema, Result JSON, field trace, validation, tables, Proof Pack, Sheets |
+| 0:30–0:48 | Receipt exception — VALIDATION fail, Review List modal, jump to failing rule |
+| 0:48–0:54 | Summary card |
 
-![DocuVision process receipt](docs/architecture/media/DocVision_receipt.gif)
-
-**Invoice KIE**
-
-![DocuVision process invoice](docs/architecture/media/DocVision_Invoice.gif)
-
-**KIE enhanced results — validation, exception review, proof pack**: high-resolution stills are shown under [Proof & verification](#proof--verification) below. Recording specs: [media plan](docs/architecture/media/README.md). Legacy GIF slots (table mapping / batch / HITL) are retired — see the media plan for history.
+The source MP4 is committed to the repo: [docuvision-walkthrough.mp4](docs/architecture/media/docuvision-walkthrough.mp4) (plays inline via the attachment above; download link works everywhere). High-resolution stills of validation, Review List, Proof Pack and Sheets are under [Proof & verification](#proof--verification) below. Recording specs: [media plan](docs/architecture/media/README.md). Legacy walkthrough GIFs and GIF slots (table mapping / batch / HITL) are retired — see the media plan for history.
 
 ---
 

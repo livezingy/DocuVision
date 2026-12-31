@@ -34,14 +34,19 @@ def _build_pdf_layout_result(
     page_layouts: List[Dict[str, Any]],
     failed_pages: List[int],
     failed_page_errors: Optional[List[Dict[str, Any]]] = None,
+    rasterized_pages: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Assemble a multi-page layout dict.
 
     ``total_pages`` is the PDF page count, not the number of successful
     pages. Using ``len(page_layouts)`` hid full-document failures as
     ``total_pages=0``.
+
+    ``rasterized_pages`` (P-063 S0.1) is the optional page-image transfer
+    list ``[{page, path, width, height}]``; an empty/None value keeps the
+    key absent so non-PDF callers and legacy shapes stay byte-identical.
     """
-    return {
+    out = {
         "engine": "PP-StructureV3",
         "total_pages": page_count,
         "elements": all_elements,
@@ -50,6 +55,9 @@ def _build_pdf_layout_result(
         "failed_pages": failed_pages,
         "failed_page_errors": failed_page_errors or [],
     }
+    if rasterized_pages:
+        out["rasterized_pages"] = rasterized_pages
+    return out
 
 
 def _invoke_worker_command(engine, cmd: str, file_path: str, page_num: Optional[int] = None):
@@ -338,6 +346,19 @@ class PPStructureSubprocessEngine(BaseLayoutEngine):
         page_layouts: List[Dict[str, Any]] = []
         failed_pages: List[int] = []
         failed_page_errors: List[Dict[str, Any]] = []
+        # P-063 S0.1 page-image contract: successful page images are RETAINED
+        # and transferred via ``rasterized_pages`` (schema R5-P2-4); a failed
+        # page's image is removed immediately and never enters the list; on
+        # any driver-level exception every generated image is removed here.
+        rasterized_pages: List[Dict[str, Any]] = []
+        generated_paths: List[str] = []
+
+        def _silent_remove(path: str) -> None:
+            try:
+                if os.path.exists(path):
+                    os.remove(path)
+            except Exception:
+                pass
 
         try:
             for page_num in range(page_count):
@@ -346,7 +367,9 @@ class PPStructureSubprocessEngine(BaseLayoutEngine):
                 img_path = f"{pdf_path}_layout_{page_num}.png"
 
                 # to_pil() 恒为 RGB 3 通道（PPStructureV3 要求 RGB，非 RGBA）
-                bitmap.to_pil().save(img_path)
+                page_image = bitmap.to_pil()
+                page_image.save(img_path)
+                generated_paths.append(img_path)
 
                 try:
                     # Forward the 1-based page number so the worker produces
@@ -366,6 +389,16 @@ class PPStructureSubprocessEngine(BaseLayoutEngine):
                     page_layout = page_result.get("page_layout", {}) or {}
                     page_layout["page"] = page_num + 1
                     page_layouts.append(page_layout)
+
+                    width, height = page_image.size
+                    rasterized_pages.append(
+                        {
+                            "page": page_num + 1,
+                            "path": img_path,
+                            "width": int(width),
+                            "height": int(height),
+                        }
+                    )
                 except Exception as e:
                     err_text = _truncate_error(str(e))
                     logger.warning(
@@ -375,12 +408,15 @@ class PPStructureSubprocessEngine(BaseLayoutEngine):
                     failed_page_errors.append(
                         {"page": page_num + 1, "error": err_text}
                     )
-                finally:
-                    if os.path.exists(img_path):
-                        try:
-                            os.remove(img_path)
-                        except Exception:
-                            pass
+                    # Failed page: its image is deleted immediately and is
+                    # never transferred via rasterized_pages.
+                    _silent_remove(img_path)
+                    if img_path in generated_paths:
+                        generated_paths.remove(img_path)
+        except BaseException:
+            for path in generated_paths:
+                _silent_remove(path)
+            raise
         finally:
             pdf.close()
 
@@ -395,6 +431,7 @@ class PPStructureSubprocessEngine(BaseLayoutEngine):
             page_layouts,
             failed_pages,
             failed_page_errors,
+            rasterized_pages,
         )
 
     async def analyze(self, file_path: str) -> Dict[str, Any]:

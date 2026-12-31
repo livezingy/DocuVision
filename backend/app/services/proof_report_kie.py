@@ -83,14 +83,21 @@ def kie_report_sections(result: Dict[str, Any]) -> Dict[str, Any]:
             text = raw_value
         else:
             text = json.dumps(raw_value, ensure_ascii=False)
-        fields.append(
-            {
-                "name": str(name),
-                "value": text,
-                "confidence": entry.get("confidence"),
-                "presence": str(entry.get("presence") or ""),
-            }
-        )
+        row = {
+            "name": str(name),
+            "value": text,
+            "confidence": entry.get("confidence"),
+            "presence": str(entry.get("presence") or ""),
+        }
+        # P-063 F3: per-field verification object (source=none rows carry
+        # only "source") + document-level input_basis redundant presentation
+        # (R3-P2-6). Keys join the row ONLY when present — default off keeps
+        # every row byte-identical to baseline (G1, no null keys).
+        if entry.get("verification") is not None:
+            row["verification"] = entry.get("verification")
+        if fields_v2.get("input_basis"):
+            row["input_basis"] = fields_v2.get("input_basis")
+        fields.append(row)
 
     conservation: List[Dict[str, Any]] = []
     candidates = [
@@ -116,6 +123,15 @@ def kie_report_sections(result: Dict[str, Any]) -> Dict[str, Any]:
         "kie_fields": fields,
         "validation_conservation": conservation,
         "kie_meta": meta_out,
+        # P-063 F3 top-level verification section: written by the
+        # verification step into result["verification"] (enabled/threshold
+        # single-sourced backend-side, R5-P2-5); absent -> flag off -> the
+        # section stays out of report.json entirely (G1 zero surface).
+        "verification": (
+            dict(result.get("verification"))
+            if isinstance(result.get("verification"), dict)
+            else None
+        ),
     }
 
 

@@ -316,6 +316,15 @@ async def kie_step(ctx: PipelineContext) -> None:
             for p in selected_pages
             if p in tf_payloads
         }
+        # P-063 R3-P0-2: persist the per-page text source tags for the
+        # verification judge (page_sources). Absent pages = image channel
+        # (recorded by absence, matching text_first's payload contract);
+        # default-off text-first never writes the key (G1 zero-behavior).
+        ctx["result"]["kie_text_first_sources"] = {
+            int(p): str((tf_payloads.get(p) or {}).get("source") or "")
+            for p in selected_pages
+            if p in tf_payloads
+        }
 
     items_count = sum_items_count(fields) if multipage else int(
         last_metadata.get("items_count", 0) or 0

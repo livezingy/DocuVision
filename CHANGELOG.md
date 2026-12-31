@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **P-063 — Field-level verification contract (flag-gated, default off)**: new `KIE_VERIFICATION_ENABLED`
+  setting wires a `verification_step` (after `evidence_step`, before `pii_mask_step`) that injects four
+  contract params into the pure judge `services/kie/verification.py` (`assign_verdict` + `quote_match` +
+  `resolve_input_basis`). Every `fields_v2` field (minus `items`) gains a closed `verification` object
+  (`source` ∈ quote_grounding/paddlex_rec/none — none writes only `{"source": "none"}`; `verdict` ∈
+  verified_grounding/consistency_checked/flagged; `score` rounded to 4 decimals; legacy numeric
+  `confidence` key untouched). Quote grounding matches field values against the persisted text-first page
+  text (whitelist {pico, coi} PDFs, three closed tiers verbatim=1.0/near=0.7/miss=0.0); the paddlex_rec
+  join aggregates overlapping word-box `rec_scores` with `min`, fail-closed behind a bounds-containment
+  same-source guard against the probed OCR page size (`frame` is a provenance label only). Data sources:
+  `kie_step` persists `kie_text_first_sources`; envelope backfill annotates `bbox_page` (flag-on only);
+  `OCRService.recognize_rec_by_page` collects per-page word boxes (new pure-logic module
+  `ocr_rec_by_page.py`); both layout engines retain raster page images on success via the
+  `rasterized_pages` transfer key (exception paths self-clean), and `layout_step` pops the key and deletes
+  page images in a `try/finally` so default-off output stays byte-identical (G1). report.json gains
+  per-row `verification`/`input_basis` keys and a top-level `verification` section (four-bucket verdict
+  counts + source grouping; `score_threshold` single-sourced from the backend constant) — absent
+  entirely when the flag is off. Frontend (S4) and e2e (S5) are out of this batch; the 6 new mock test
+  files are registered `kind: full` in `test_registry.json`.
+
+### Removed
+
 - **P-061 — Sheets push writes KIE rows (`KIE_<doc_type>` + `LineItems` tabs)**: the single-task
   `POST /api/v1/tasks/{task_id}/sheets-push` now writes the task's `kie_fields` (v1) as one row into a
   per-type tab `KIE_Invoice` / `KIE_Receipt` (columns = the base schema's scalar keys in schema order,

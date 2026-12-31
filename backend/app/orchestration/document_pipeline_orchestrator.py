@@ -24,6 +24,7 @@ from app.orchestration.steps import (  # noqa: F401 (re-export; step bodies live
     pii_mask_step,
     seal_step,
     table_step,
+    verification_step,
 )
 
 PipelineContext = Dict[str, Any]
@@ -106,6 +107,7 @@ class DocumentPipelineOrchestrator:
             seal_step,
             phase1_envelope_step,  # Build Phase 1 Envelope (preprocessing, raw, fused, view, quality)
             evidence_step,  # P-029: optional evidence gate (EVIDENCE_ENABLED, default off)
+            verification_step,  # P-063: field-level verification (KIE_VERIFICATION_ENABLED, default off)
             pii_mask_step,  # P-030a: optional exit PII mask (enable_pii_mask, default off)
             finalize_step,
         ]

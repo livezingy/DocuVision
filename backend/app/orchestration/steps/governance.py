@@ -49,6 +49,82 @@ async def evidence_step(ctx: PipelineContext) -> None:
     ctx["result"]["evidence"] = block
 
 
+async def verification_step(ctx: PipelineContext) -> None:
+    """P-063: field-level verification (KIE_VERIFICATION_ENABLED, default off).
+
+    A13 sequencing: runs after the envelope/evidence stage (so
+    ``view["fields_v2"]`` carries backfilled bboxes + ``bbox_page``) and
+    before the exit PII mask. Injects the four contract params into the pure
+    judge (services/kie/verification.assign_verdict) and writes the verdicts
+    back into ``view["fields_v2"]`` plus the document-level ``input_basis``.
+    The top-level report payload lands in ``result["verification"]`` (the
+    report reads the result dict by key — zero cross-domain import, single
+    threshold source). Flag off -> early return, zero new keys anywhere (G1).
+    """
+    from app.core.config import settings
+
+    if not getattr(settings, "KIE_VERIFICATION_ENABLED", False):
+        return
+    orchestrator: DocumentPipelineOrchestrator = ctx["orchestrator"]
+    orchestrator.ensure_not_cancelled(ctx)
+    await orchestrator.update_progress(ctx, 92, "Field verification (quote/join)...")
+
+    from app.services.kie.text_first import text_first_enabled
+    from app.services.kie.verification import (
+        assign_verdict,
+        resolve_input_basis,
+        verification_summary,
+    )
+
+    result = ctx["result"]
+    task = ctx.get("task") if isinstance(ctx.get("task"), dict) else {}
+    envelope = task.get("envelope") if isinstance(task.get("envelope"), dict) else {}
+    view = envelope.get("view") if isinstance(envelope.get("view"), dict) else {}
+    fields_v2 = view.get("fields_v2") if isinstance(view.get("fields_v2"), dict) else None
+    if fields_v2 is None:
+        logger.debug("verification_step skipped: view.fields_v2 absent")
+        return
+
+    kie_meta = result.get("kie_meta") if isinstance(result.get("kie_meta"), dict) else {}
+    document_type = str(kie_meta.get("resolved_document_type") or "")
+    # Quote grounding is text-first-whitelist-scoped (V12-P1-2): passing an
+    # empty page_texts map for non-whitelisted doc types makes the quote
+    # source unavailable there, keeping sources in {paddlex_rec, none}
+    # (R5-P2-6). Same-source predicate as the extraction channel (P-032 D2):
+    # reuse the kie wrapper (single EVIDENCE_TEXT_FIRST settings read).
+    file_path = str(ctx.get("file_path") or "")
+    quote_texts_gate = text_first_enabled(
+        document_type, file_path.lower().endswith(".pdf")
+    )
+
+    page_sources = result.get("kie_text_first_sources")
+    page_texts = result.get("kie_text_first_pages") if quote_texts_gate else {}
+    rec_by_page = result.get("ocr_rec_by_page")
+    selected_pages = kie_meta.get("kie_pages_processed")
+
+    fields_v2 = assign_verdict(
+        fields_v2,
+        page_sources,
+        page_texts,
+        rec_by_page,
+        validation=result.get("kie_validation"),
+        conservation=result.get("kie_validation_conservation"),
+    )
+    input_basis = resolve_input_basis(page_sources, selected_pages)
+    fields_v2["input_basis"] = input_basis
+    view["fields_v2"] = fields_v2
+
+    # Top-level report payload (F3): enabled/threshold single-sourced from
+    # the verification module; report.json + image manifest only.
+    result["verification"] = verification_summary(fields_v2, input_basis)
+    logger.info(
+        "Field verification completed | task_id={} | input_basis={} | doc_type={}",
+        str(ctx.get("task_id", "") or ""),
+        input_basis,
+        document_type or "n/a",
+    )
+
+
 async def pii_mask_step(ctx: PipelineContext) -> None:
     """P-030a: optional exit PII mask (enable_pii_mask, default off).
 

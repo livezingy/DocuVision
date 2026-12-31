@@ -235,6 +235,21 @@ class PPStructureEngine(_LayoutGeometryMixin, LayoutPPParseMixin, LayoutPPVisual
         page_count = len(pdf)  # 保存页数，避免关闭后访问
         all_elements = []
         page_layouts = []
+        # P-063 S0.1 page-image contract: raster page images are RETAINED for
+        # the layout_step collection pass and transferred via the result's
+        # ``rasterized_pages`` key on SUCCESS only. On any exception every
+        # engine-generated image is removed here (never leaks raster files);
+        # layout_step owns the success-path deletion and pops the transfer key.
+        rasterized_pages: List[Dict[str, Any]] = []
+        generated_paths: List[str] = []
+
+        def _cleanup_generated() -> None:
+            for path in generated_paths:
+                try:
+                    if os.path.exists(path):
+                        os.remove(path)
+                except OSError:
+                    pass
 
         try:
             for page_num in range(page_count):
@@ -246,6 +261,7 @@ class PPStructureEngine(_LayoutGeometryMixin, LayoutPPParseMixin, LayoutPPVisual
                 # to_pil() 恒为 RGB 3 通道（to_numpy 是 BGR，禁直喂 predict）
                 img = bitmap.to_pil()
                 img.save(img_path)
+                generated_paths.append(img_path)
 
                 result = self._call_engine(img_path, vis_src_path=img_path)
 
@@ -256,8 +272,18 @@ class PPStructureEngine(_LayoutGeometryMixin, LayoutPPParseMixin, LayoutPPVisual
                 page_layout["page"] = page_num + 1
                 page_layouts.append(page_layout)
 
-                if os.path.exists(img_path):
-                    os.remove(img_path)
+                width, height = img.size
+                rasterized_pages.append(
+                    {
+                        "page": page_num + 1,
+                        "path": img_path,
+                        "width": int(width),
+                        "height": int(height),
+                    }
+                )
+        except BaseException:
+            _cleanup_generated()
+            raise
         finally:
             pdf.close()
 
@@ -266,7 +292,8 @@ class PPStructureEngine(_LayoutGeometryMixin, LayoutPPParseMixin, LayoutPPVisual
             "total_pages": page_count,
             "elements": all_elements,
             "page_layouts": page_layouts,
-            "summary": self._get_document_summary(all_elements)
+            "summary": self._get_document_summary(all_elements),
+            "rasterized_pages": rasterized_pages,
         }
 
     async def _analyze_image(self, img_path: str) -> Dict[str, Any]:

@@ -232,7 +232,7 @@ def build_report_data(
 
     kie = kie_report_sections(result)
 
-    return {
+    out = {
         "header": {
             "filename": meta.get("filename") or "",
             "pages_total": (annotation or {}).get("pages_total"),
@@ -274,6 +274,12 @@ def build_report_data(
             "task_id": meta.get("task_id") or "",
         },
     }
+    # P-063 F3: the top-level verification section joins report.json ONLY
+    # when the flag was on (the step wrote result["verification"]); default
+    # off keeps the report byte-identical to baseline (G1, no null key).
+    if kie.get("verification") is not None:
+        out["verification"] = kie["verification"]
+    return out
 
 
 def write_report_json(report_data: Dict[str, Any], out_path: str) -> None:

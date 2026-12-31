@@ -129,6 +129,15 @@ class Settings(BaseSettings):
         ),
     )
 
+    # P-063 field-level verification — per-instance opt-in (default off:
+    # zero new keys anywhere, G1 golden diff empty vs baseline)
+    KIE_VERIFICATION_ENABLED: bool = Field(
+        default=False,
+        validation_alias=AliasChoices(
+            "DOCUVISION_KIE_VERIFICATION_ENABLED", "KIE_VERIFICATION_ENABLED"
+        ),
+    )
+
     # PaddleX model cache root — official models land under <root>/official_models.
     # Empty string = PaddleX default (~/.paddlex). Bridged into the process env at
     # import time (see below): paddlex.utils.cache resolves the cache home from

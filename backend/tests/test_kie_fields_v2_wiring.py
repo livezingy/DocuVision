@@ -170,6 +170,76 @@ def test_bbox_backfill_runs_at_envelope_stage() -> None:
     assert bbox["regions"][0]["pageNumber"] == 1
     stats = view["fields_v2_stats"]
     assert stats["polygon_channel"] == 1
+    # P-063 R4-P1-3/G6: default off -> NO bbox_page key anywhere.
+    for field in view["fields_v2"]["fields"].values():
+        assert "bbox_page" not in field
+
+
+def test_bbox_page_annotated_only_when_flag_on(monkeypatch) -> None:
+    # P-063 R4-P1-3: flag on -> Channel B annotation = regions[0].pageNumber.
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "KIE_VERIFICATION_ENABLED", True)
+    layout = {
+        "elements": [
+            {
+                "id": "b0",
+                "type": "text",
+                "page": 1,
+                "bbox": {"x0": 0, "y0": 0, "x1": 10, "y1": 10},
+                "polygon_preprocessed": [0.0, 0.0, 10.0, 0.0, 10.0, 10.0, 0.0, 10.0],
+                "text": "Invoice Number: INV-100",
+                "confidence": 0.9,
+            }
+        ],
+        "preprocessed_image_width": 100,
+        "preprocessed_image_height": 100,
+    }
+    result = {
+        "layout": layout,
+        "kie_fields": dict(_V1_FIELDS),
+        "kie_fields_v2": normalize_v2(_RAW_V2_INPUT, "invoice"),
+        "kie_meta": {"attempted": True, "succeeded": True, "stage": "completed"},
+    }
+    ctx = {
+        "task_id": "t-bbox-flag",
+        "file_path": "sample.png",
+        "task": {"file_name": "sample.png", "envelope": None},
+        "options": {},
+        "result": result,
+        "start_time": datetime.now(),
+        "orchestrator": _FakeOrchestrator(),
+    }
+    asyncio.run(phase1_envelope_step(ctx))
+    field = ctx["task"]["envelope"]["view"]["fields_v2"]["fields"]["invoice_number"]
+    assert field["bbox_page"] == 1
+
+
+def test_bbox_page_skips_illegal_region_page_number() -> None:
+    from app.orchestration.steps.envelope import _annotate_bbox_page
+
+    fields_v2 = {
+        "fields": {
+            "zero_page": {
+                "bbox": {"spans": [], "regions": [{"pageNumber": 0, "polygon": [0, 0, 1, 1]}]}
+            },
+            "bad_page": {
+                "bbox": {"spans": [], "regions": [{"pageNumber": "x", "polygon": [0, 0, 1, 1]}]}
+            },
+            "missing_page": {
+                "bbox": {"spans": [], "regions": [{"polygon": [0, 0, 1, 1]}]}
+            },
+            "ok_page": {
+                "bbox": {"spans": [], "regions": [{"pageNumber": 2, "polygon": [0, 0, 1, 1]}]}
+            },
+        }
+    }
+    _annotate_bbox_page(fields_v2, 1)
+    fields = fields_v2["fields"]
+    assert "bbox_page" not in fields["zero_page"]
+    assert "bbox_page" not in fields["bad_page"]
+    assert "bbox_page" not in fields["missing_page"]
+    assert fields["ok_page"]["bbox_page"] == 2
 
 
 def test_qwen_service_dual_output_keys(tmp_path) -> None:

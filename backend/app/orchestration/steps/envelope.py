@@ -16,6 +16,38 @@ if TYPE_CHECKING:
 PipelineContext = Dict[str, Any]
 
 
+def _annotate_bbox_page(fields_v2: Any, page_num: int) -> None:
+    """P-063 F1 bbox_page annotation (flag-on only, first fill wins).
+
+    Channel A (span hit) takes the envelope view page being backfilled;
+    Channel B (region hit) takes ``regions[0].pageNumber``. Fields without a
+    usable bbox, or with a missing/non-positive/non-numeric region page
+    number, get no key (they join neither verification line — G3 none).
+    Mutates the backfilled structure in place (it is a per-page fresh copy).
+    """
+    fields = fields_v2.get("fields") if isinstance(fields_v2, dict) else None
+    if not isinstance(fields, dict):
+        return
+    for field in fields.values():
+        if not isinstance(field, dict) or "bbox_page" in field:
+            continue
+        bbox = field.get("bbox")
+        if not isinstance(bbox, dict):
+            continue
+        if bbox.get("spans"):
+            field["bbox_page"] = page_num
+        elif bbox.get("regions"):
+            regions = bbox.get("regions")
+            first = regions[0] if isinstance(regions, list) and regions else None
+            if isinstance(first, dict):
+                try:
+                    region_page = int(first.get("pageNumber", 0) or 0)
+                except (TypeError, ValueError):
+                    continue
+                if region_page > 0:
+                    field["bbox_page"] = region_page
+
+
 def apply_formula_replacements(fused: Dict[str, Any], replacements: Dict[str, Dict[str, Any]]) -> None:
     """P-040 ③: swap skip_formula placeholders in place, across ALL fused pages.
 
@@ -168,6 +200,11 @@ async def phase1_envelope_step(ctx: PipelineContext) -> None:
             )
 
             text_pages = ctx["result"].get("kie_text_first_pages") or {}
+            # P-063 R4-P1-3: bbox_page provenance is written ONLY when the
+            # verification flag is on (default off -> key absent, G1).
+            bbox_page_enabled = bool(
+                getattr(settings, "KIE_VERIFICATION_ENABLED", False)
+            )
             merged_v2 = kie_fields_v2
             for view_page in view.get("pages", []):
                 if not isinstance(view_page, dict):
@@ -186,6 +223,8 @@ async def phase1_envelope_step(ctx: PipelineContext) -> None:
                     text_pages.get(page_num),
                     page_number=page_num,
                 )
+                if bbox_page_enabled:
+                    _annotate_bbox_page(merged_v2, page_num)
             view["fields_v2"] = merged_v2
             view["fields_v2_stats"] = bbox_backfill_stats(merged_v2)
 

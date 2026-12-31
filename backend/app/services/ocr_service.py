@@ -261,6 +261,26 @@ class PaddleOCREngine(BaseOCREngine):
             logger.error(f"OCR prediction failed: {e}")
             raise
 
+    def predict_rec(self, img_path: str) -> Dict[str, Any]:
+        """Raw PaddleOCR 3.x predict for the P-063 rec-join path (S0.1).
+
+        Returns the raw predict dict (rec_texts/rec_scores/rec_boxes/rec_polys,
+        first item unwrapped when the build returns a single-item list); {}
+        when the shape is unusable. Raises through when the engine is not
+        ready — the per-page caller owns skip policy.
+        """
+        if not self._ready:
+            self._init_engine()
+            if not self._ready:
+                raise RuntimeError("PaddleOCR engine not ready")
+        result = self._ocr.predict(img_path)
+        self._save_visualization_outputs(result, img_path)
+        if isinstance(result, dict):
+            return result
+        if isinstance(result, list) and result and isinstance(result[0], dict):
+            return result[0]
+        return {}
+
     async def recognize(self, file_path: str, language: str = "en") -> Dict[str, Any]:
         if not self._ready:
             self._init_engine()
@@ -412,6 +432,20 @@ class OCRService:
             return list(self.engines.values())[0]
 
         raise RuntimeError("No OCR engine available")
+
+    async def recognize_rec_by_page(
+        self, image_path: str, frame: str = "preprocessed_page"
+    ) -> Dict[str, Any]:
+        """P-063 S0.1: per-page word boxes + scores for the paddlex_rec join.
+
+        Thin wrapper over ``app.services.ocr_rec_by_page`` (pure logic split,
+        keeps this module within the 500-line budget). ``frame`` is supplied
+        by the caller and passed through verbatim (P2-3). Raises through on
+        engine failure — the layout_step caller catches per page.
+        """
+        from app.services.ocr_rec_by_page import recognize_rec_by_page as _impl
+
+        return await _impl(self.get_engine("paddleocr"), image_path, frame)
 
     async def recognize(
         self,

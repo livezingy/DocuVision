@@ -286,5 +286,29 @@
  },
  "test_receipt_schema_v2.py": {
   "kind": "full"
+ },
+ "test_verification_input_basis.py": {
+  "kind": "full",
+  "note": "P-063 P2-1: resolve_input_basis three-value closure, selected_pages denominator (mock)"
+ },
+ "test_ocr_rec_by_page.py": {
+  "kind": "full",
+  "note": "P-063 P2-3: recognize_rec_by_page payload contract, rec_boxes/rec_polys, frame passthrough (mock)"
+ },
+ "test_verification_join_guard.py": {
+  "kind": "full",
+  "note": "P-063 P2-4: paddlex_rec join same-source bounds-containment guard fail-closed (mock)"
+ },
+ "test_kie_verification.py": {
+  "kind": "full",
+  "note": "P-063 S1/G2a: quote_match tiers, verdict sequence, none short-circuit, four-bucket identity, step wiring (mock)"
+ },
+ "test_layout_step_rec_collection.py": {
+  "kind": "full",
+  "note": "P-063 P2-2: layout_step single-image source/fallback frame + PDF collection (mock)"
+ },
+ "test_layout_raster_lifecycle.py": {
+  "kind": "full",
+  "note": "P-063 P2-5: engine raster page lifecycle exception cleanup + threshold single source (mock)"
  }
 }

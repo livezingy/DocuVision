@@ -120,6 +120,17 @@ flowchart LR
 - `kie_input`：`file_path`、`preprocessed_image_path`、`layout_present`、`table_meta`、`tables_count`。
 - 前端：`pickKieFieldsMap` 优先 `result.kie_fields`，否则 `result.view.fields`。
 
+### 5.4 字段级验证 `verification` / `input_basis`（P-063，旗标默认关）
+
+- 旗标 `KIE_VERIFICATION_ENABLED`（默认 False）：关时全链路零新增键（golden 逐字 diff 为空）；开时编排新增 `verification_step`（`evidence_step` 后、`pii_mask_step` 前）。
+- 判定真源 = `backend/app/services/kie/verification.py` 纯函数（`assign_verdict` 四参 + keyword-only validation/conservation，kie 域）；判定依据一律按**字段页 source**（`kie_text_first_sources`），禁用文档级 `input_basis`（仅呈现用）。
+- `view["fields_v2"].fields[name].verification = {source, score, verdict}`：source ∈ {`quote_grounding`, `paddlex_rec`, `none`}（none 只写 `{"source":"none"}`，无 score/verdict）；verdict ∈ {`verified_grounding`, `consistency_checked`, `flagged`}；`items` 与非 dict 字段不产 verification。既有数值 `confidence` 键 = 模型置信度契约，零触碰。
+- quote 线：text-first 白名单（{pico, coi} PDF）∧ 字段页 source=text_layer ∧ 页文本存在；三档闭表 verbatim=1.0 / near=0.7 / miss=0.0（归一化 NFKC→casefold→空白折叠→剥零宽）。paddlex_rec 线：非 text_layer 页 + bbox_page 合法 + regions 坐标全部落在 OCR 页图尺寸内（1px 容差，同源判定）+ 词框重叠面积>0，取重叠词框 `rec_scores` min；任一不满足降 `none`（fail-closed）。`frame` 仅来源标签不作判据。
+- 采集通路：`OCRService.recognize_rec_by_page(image_path, frame)`（`ocr_rec_by_page.py` 承载 payload 纯逻辑）；PDF 栅格页图由布局引擎透传 `rasterized_pages`（成功才保留、异常自清），`layout_step` pop 透传键 + `try/finally` 删图（默认关与旗标开两态均零残留）；单图路径页图 = `preprocessed_image_path or file_path`。
+- `bbox_page` 由 envelope backfill 标注（Channel A=页号 / Channel B=`regions[0].pageNumber`），仅旗标开写入。
+- report.json：字段行增 `verification` / `input_basis`（有值才出现）；顶层 `verification` 段（enabled / `score_threshold` 单源透出 / input_basis / verdict 四桶 + source 分组，字段集 = fields 键减 `items`）仅旗标开出现；前端阈值不持第二份常量。
+- 测试：`test_kie_verification.py`（G2a 桶）、`test_verification_input_basis.py`、`test_verification_join_guard.py`、`test_ocr_rec_by_page.py`、`test_layout_step_rec_collection.py`、`test_layout_raster_lifecycle.py`（均 `kind: full`）。
+
 ## 6. 已知局限（当前架构）
 
 - **多页成本**：`kie_pages=all` 线性增加 GPU 时间；合并策略为后页非空覆盖（`items` 列表拼接），无 `kie_merge_policy`。

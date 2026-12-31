@@ -84,39 +84,133 @@ async def layout_step(ctx: PipelineContext) -> None:
         engine=options.get("layout_engine"),
         fallback=True,
     )
-    orchestrator.ensure_not_cancelled(ctx)
 
-    elements = layout_result.get("elements", [])
+    # P-063 S0.1/R5-P1-1: pop the engine's raster-page transfer key FIRST so
+    # result["layout"] is byte-identical to baseline in every mode (G1/G3:
+    # the key is a layout_step-local transient, consumed then dropped).
+    rasterized = layout_result.pop("rasterized_pages", None) or []
+    verification_enabled = bool(getattr(settings, "KIE_VERIFICATION_ENABLED", False))
 
-    if ctx.get("debug_overlay_enabled") and orchestrator.save_debug_overlay:
-        artifact = orchestrator.save_debug_overlay(
-            file_path=ctx["file_path"],
-            task_id=task_id,
-            stage="layout_raw",
-            elements=elements,
-            page_num=1,
+    try:
+        orchestrator.ensure_not_cancelled(ctx)
+
+        elements = layout_result.get("elements", [])
+
+        if ctx.get("debug_overlay_enabled") and orchestrator.save_debug_overlay:
+            artifact = orchestrator.save_debug_overlay(
+                file_path=ctx["file_path"],
+                task_id=task_id,
+                stage="layout_raw",
+                elements=elements,
+                page_num=1,
+            )
+            if artifact:
+                ctx["result"]["document_info"].setdefault("debug_artifacts", []).append(artifact)
+
+        ctx["result"]["layout"] = layout_result
+        ctx["result"]["layout_engine_used"] = layout_result.get("engine_used")
+
+        # When PaddleOCR applied unwarping, bboxes live in output_img space.
+        # Update page_image_meta dimensions and store the preprocessed image path
+        # so the /page-image endpoint serves the correct image.
+        prep_path = layout_result.get("preprocessed_image_path")
+        if prep_path:
+            ctx["result"]["document_info"]["page_image_meta"]["width_px"] = int(
+                layout_result.get("preprocessed_image_width") or 0
+            )
+            ctx["result"]["document_info"]["page_image_meta"]["height_px"] = int(
+                layout_result.get("preprocessed_image_height") or 0
+            )
+            ctx["task"]["preprocessed_image_path"] = prep_path
+            logger.info(f"Task {task_id}: preprocessed image stored for bbox alignment: {prep_path}")
+
+        if verification_enabled:
+            await _collect_rec_by_page(
+                ctx,
+                orchestrator,
+                rasterized=rasterized,
+                prep_path=prep_path,
+            )
+
+        await orchestrator.update_progress(ctx, 45, "Layout analysis completed")
+    finally:
+        # P-063 S0.1 page-image lifecycle: the engine keeps raster pages only
+        # on success; layout_step deletes them here on EVERY path (flag on or
+        # off, success, cancellation, OCR failure). Only engine-generated
+        # paths in the transfer list are removed — never preprocessed_image_path
+        # (/page-image endpoint) nor ctx["file_path"] (the input itself).
+        for item in rasterized:
+            path = item.get("path") if isinstance(item, dict) else None
+            if not path:
+                continue
+            try:
+                if os.path.isfile(path):
+                    os.remove(path)
+            except OSError:
+                pass
+
+
+async def _collect_rec_by_page(
+    ctx: PipelineContext,
+    orchestrator: "DocumentPipelineOrchestrator",
+    *,
+    rasterized: list,
+    prep_path: Any,
+) -> None:
+    """P-063 S0.1 OCR collection into ``result["ocr_rec_by_page"]``.
+
+    PDF path: one rec call per engine-rasterized page (frame
+    ``layout_raster``). Single-image path (P2-2, 候 D 追认): page image is
+    ``preprocessed_image_path or ctx["file_path"]``; frame = ``preprocessed_page``
+    when a preprocessed image exists, else the fallback label
+    ``source_image`` (provenance only — the join never reads frame).
+    Per-page failures are logged and skipped (the join lowers those pages to
+    ``none``); the step never fails the task.
+    """
+    ocr_service = orchestrator.services.get("ocr_service") if isinstance(
+        getattr(orchestrator, "services", {}), dict
+    ) else None
+    if ocr_service is None:
+        logger.warning("Task %s: ocr_rec_by_page collection skipped (ocr_service missing)", ctx.get("task_id", ""))
+        return
+    is_pdf = str(ctx.get("file_path") or "").lower().endswith(".pdf")
+    if is_pdf:
+        for item in rasterized:
+            if not isinstance(item, dict):
+                continue
+            try:
+                page = int(item.get("page", 0) or 0)
+                rec = await orchestrator.call_maybe_async(
+                    ocr_service.recognize_rec_by_page,
+                    item.get("path"),
+                    frame="layout_raster",
+                )
+                ctx["result"].setdefault("ocr_rec_by_page", {})[page] = rec
+            except Exception as exc:  # noqa: BLE001 — per-page skip, join lowers to none
+                logger.warning(
+                    "Task %s: ocr_rec_by_page collection failed for page %s (skipped): %s",
+                    ctx.get("task_id", ""),
+                    item.get("page"),
+                    exc,
+                )
+        return
+
+    # Single-image path (P2-2): page key is always 1.
+    source_image = prep_path or ctx.get("file_path")
+    frame = "preprocessed_page" if prep_path else "source_image"
+    try:
+        rec = await orchestrator.call_maybe_async(
+            ocr_service.recognize_rec_by_page,
+            source_image,
+            frame=frame,
         )
-        if artifact:
-            ctx["result"]["document_info"].setdefault("debug_artifacts", []).append(artifact)
-
-    ctx["result"]["layout"] = layout_result
-    ctx["result"]["layout_engine_used"] = layout_result.get("engine_used")
-
-    # When PaddleOCR applied unwarping, bboxes live in output_img space.
-    # Update page_image_meta dimensions and store the preprocessed image path
-    # so the /page-image endpoint serves the correct image.
-    prep_path = layout_result.get("preprocessed_image_path")
-    if prep_path:
-        ctx["result"]["document_info"]["page_image_meta"]["width_px"] = int(
-            layout_result.get("preprocessed_image_width") or 0
+        ctx["result"].setdefault("ocr_rec_by_page", {})[1] = rec
+    except Exception as exc:  # noqa: BLE001 — join lowers to none, task continues
+        logger.warning(
+            "Task %s: ocr_rec_by_page collection failed for page 1 (skipped): %s",
+            ctx.get("task_id", ""),
+            exc,
         )
-        ctx["result"]["document_info"]["page_image_meta"]["height_px"] = int(
-            layout_result.get("preprocessed_image_height") or 0
-        )
-        ctx["task"]["preprocessed_image_path"] = prep_path
-        logger.info(f"Task {task_id}: preprocessed image stored for bbox alignment: {prep_path}")
-
-    await orchestrator.update_progress(ctx, 45, "Layout analysis completed")
 
 
 async def figure_step(ctx: PipelineContext) -> None:

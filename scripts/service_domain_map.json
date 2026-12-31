@@ -151,6 +151,8 @@
     "backend/app/services/accounting_ingest/models.py": "accounting",
     "backend/app/services/accounting_ingest/normalizers.py": "accounting",
     "backend/app/services/accounting_ingest/parsers.py": "accounting",
-    "backend/app/services/accounting_ingest/validators.py": "accounting"
+    "backend/app/services/accounting_ingest/validators.py": "accounting",
+    "backend/app/services/kie/verification.py": "kie",
+    "backend/app/services/ocr_rec_by_page.py": "ocr"
   }
 }

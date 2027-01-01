@@ -37,7 +37,7 @@
       "kind": "analyze",
       "enabled": true,
       "runs": 2,
-      "env_unset": ["KIE_VERIFICATION_ENABLED", "DOCUVISION_KIE_VERIFICATION_ENABLED"],
+      "env_unset": ["KIE_VERIFICATION_ENABLED", "DOCUVISION_KIE_VERIFICATION_ENABLED", "EVIDENCE_TEXT_FIRST"],
       "env_set": {},
       "fixtures": [
         {"path": "test_data/testfiles/coi/coi_acord25_tampa_sample.pdf", "document_type": "coi", "fixture_class": "born-digital"}

@@ -20,6 +20,7 @@ import zipfile
 from scenario_judge import (
     EXIT,
     NOT_OBTAINED,
+    _field_stats,
     _run_dirs,
     chk_count_zero,
     chk_key,
@@ -83,14 +84,23 @@ def self_test():
     r3["kie_fields"]["carrier"] = "ACME2"
     check("content change detected", normalized_sha(r1, norm["report"]) != normalized_sha(r3, norm["report"]))
 
-    # scenario dirs: 2 fixtures x 2 reps -> 4 dirs (mapping contract)
+    # scenario dirs: 2 fixtures x 2 reps -> 4 dirs (mapping contract).
+    # Real backend shape: verification lives in view.fields_v2.fields
+    # (assign_verdict returns new structure, never mutates result.kie_fields_v2),
+    # so born-digital fixture1 carries a bare kie_fields_v2 sibling.
     qg = {"verification": {"source": "quote_grounding", "verdict": "verified_grounding"}}
     pc = {"verification": {"source": "paddlex_rec", "verdict": "consistency_checked"}}
-    d1 = write_run(1, 1, r1, {"kie_fields_v2": {"fields": {"carrier": dict(qg)}}})
-    d2 = write_run(1, 2, r2, {"kie_fields_v2": {"fields": {"carrier": dict(qg)}}})
-    d3 = write_run(2, 1, report("id-3", 5, "SCAN"), {"kie_fields_v2": {"fields": {"total": dict(pc)}}})
-    d4 = write_run(2, 2, report("id-4", 6, "SCAN"), {"kie_fields_v2": {"fields": {"total": dict(pc)}}})
+    d1 = write_run(1, 1, r1, {"view": {"fields_v2": {"fields": {"carrier": dict(qg)}}},
+                              "kie_fields_v2": {"fields": {"carrier": {"value": "ACME"}}}})
+    d2 = write_run(1, 2, r2, {"view": {"fields_v2": {"fields": {"carrier": dict(qg)}}},
+                              "kie_fields_v2": {"fields": {"carrier": {"value": "ACME"}}}})
+    d3 = write_run(2, 1, report("id-3", 5, "SCAN"), {"view": {"fields_v2": {"fields": {"total": dict(pc)}}}})
+    d4 = write_run(2, 2, report("id-4", 6, "SCAN"), {"view": {"fields_v2": {"fields": {"total": dict(pc)}}}})
     check("run dirs exist", all(os.path.isdir(d) for d in (d1, d2, d3, d4)))
+    stats = _field_stats({"view": {"fields_v2": {"fields": {"carrier": dict(qg)}}},
+                          "kie_fields_v2": {"fields": {"carrier": {"value": "ACME"}}}})
+    check("field stats read view path (not stale sibling)",
+          stats == [("carrier", "quote_grounding", "verified_grounding")])
 
     sc = spec["scenarios"][0]
     run_dirs = _run_dirs(sc, tmp)
@@ -100,7 +110,7 @@ def self_test():
     check("pair PASS + expect mismatch FAIL",
           pair["verdict"] == "PASS" and pair_bad["verdict"] == "FAIL")
     ka = chk_key(spec, tmp, {"id": "k", "artifact": "result", "path": "verification"}, run_dirs, want_present=False)
-    kp = chk_key(spec, tmp, {"id": "k", "artifact": "result", "path": "kie_fields_v2"}, run_dirs, want_present=True)
+    kp = chk_key(spec, tmp, {"id": "k", "artifact": "result", "path": "view"}, run_dirs, want_present=True)
     check("key_absent/key_present PASS", ka["verdict"] == "PASS" and kp["verdict"] == "PASS")
     z_ok = chk_count_zero(spec, tmp, {"id": "z", "artifact": "result", "keys": ["rasterized_pages"]}, run_dirs)
     z_bad = chk_count_zero(spec, tmp, {"id": "z", "artifact": "result", "keys": ["verification"]}, run_dirs)

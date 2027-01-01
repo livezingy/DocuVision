@@ -32,7 +32,12 @@ import zipfile
 
 EXIT = {"PASS": 0, "FAIL": 1, "BLOCKED": 7, "SKIPPED-T0": 0}
 NOT_OBTAINED = "NOT-OBTAINED"
-FIELDS_PATH = ("kie_fields_v2", "fields")
+# Real backend shape (assign_verdict returns a NEW structure, never mutates the
+# input): per-field verification lands ONLY in view.fields_v2.fields
+# (governance.py writes view["fields_v2"]); result.kie_fields_v2 keeps the
+# pre-verification tree. Fallback kept for legacy/synthetic shapes.
+FIELDS_PATH = ("view", "fields_v2", "fields")
+FIELDS_PATH_FALLBACK = ("kie_fields_v2", "fields")
 READING_ERRORS = (ValueError, KeyError, UnicodeDecodeError, OSError, zipfile.BadZipFile)
 
 
@@ -105,6 +110,10 @@ def _fields_of(result_obj):
     for key in FIELDS_PATH:
         node = node.get(key) if isinstance(node, dict) else None
     if not isinstance(node, dict):
+        node = result_obj
+        for key in FIELDS_PATH_FALLBACK:
+            node = node.get(key) if isinstance(node, dict) else None
+    if not isinstance(node, dict):
         return {}
     return {k: v for k, v in node.items() if k != "items"}
 
@@ -136,7 +145,8 @@ def _count_keys(obj, names):
 
 
 def _field_stats(result_obj):
-    """Per-field (name, source, verdict) from kie_fields_v2.fields."""
+    """Per-field (name, source, verdict) from view.fields_v2.fields
+    (fallback kie_fields_v2.fields)."""
     stats = []
     for name, field in _fields_of(result_obj).items():
         ver = field.get("verification") if isinstance(field, dict) else None

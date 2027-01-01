@@ -63,7 +63,7 @@
         {"path": null, "document_type": "auto", "fixture_class": "rotated"}
       ],
       "expected": [
-        {"id": "S1-verification-summary-present", "type": "key_present", "artifact": "result", "path": "verification", "source": "flag-on: orchestration step writes result[verification] (verification.py:426)"},
+        {"id": "S1-verification-summary-present", "type": "key_present", "artifact": "result", "path": "verification", "requires_key": "view.fields_v2", "source": "flag-on: orchestration step writes result[verification] (verification.py:426); scoped to runs producing view.fields_v2 per Ying decision 2027-01-01 -- auto doc types have no v2 schema (merge_fields_v2 -> None) and governance skips the step by design (governance.py:83-86), first-round evidence suite_20270101_155446 fixture2_run1"},
         {"id": "S1-born-digital-source-membership", "type": "field_source_membership", "fixture_class": "born-digital", "allowed": ["quote_grounding", "none"], "source": "handoff section 4.3 G2 row: born-digital PDF source in {quote_grounding, none}"},
         {"id": "S1-scanned-source-membership", "type": "field_source_membership", "fixture_class": "scanned", "allowed": ["paddlex_rec", "none"], "source": "handoff section 4.3 G2 row: scanned in {paddlex_rec, none}"},
         {"id": "S1-scanned-no-verified-grounding", "type": "verdict_absent", "fixture_class": "scanned", "verdict": "verified_grounding", "source": "handoff section 4.3 G2 row 'no verified_grounding', scope narrowed to scanned class per Ying decision 2027-01-01 (scanned pages have no text layer -> quote line unreachable -> F3 step 3 impossible)"},

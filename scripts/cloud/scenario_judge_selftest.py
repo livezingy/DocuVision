@@ -210,6 +210,28 @@ def self_test():
     check("ui empty assertions / unreadable -> NOT-OBTAINED",
           empty_ui["verdict"] == NOT_OBTAINED and unreadable_ui["verdict"] == NOT_OBTAINED)
 
+    # --- requires_key scoping (S1 verification-summary amendment, Ying 2027-01-01) ---
+    def _kd(name, obj):
+        d = os.path.join(tmp, name)
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "result.json"), "w", encoding="utf-8") as fh:
+            json.dump(obj, fh)
+        return d
+    _kd("key_ok", {"view": {"fields_v2": {"fields": {}}}, "verification": {"enabled": True}})
+    _kd("key_na", {"kie_fields_v2": {"fields": {}}})              # no fields_v2 -> not applicable
+    _kd("key_missing", {"view": {"fields_v2": {"fields": {}}}})   # applicable but summary absent
+    kchk = {"id": "k", "artifact": "result", "path": "verification",
+            "requires_key": "view.fields_v2"}
+    check("requires_key scoped PASS (non-applicable run exempt)",
+          chk_key(spec, tmp, kchk, {(1, 1): ("key_ok", "c"), (1, 2): ("key_na", "c")},
+                  want_present=True)["verdict"] == "PASS")
+    check("requires_key FAIL on applicable run missing key",
+          chk_key(spec, tmp, kchk, {(1, 1): ("key_ok", "c"), (1, 3): ("key_missing", "c")},
+                  want_present=True)["verdict"] == "FAIL")
+    check("requires_key no applicable run -> NOT-OBTAINED",
+          chk_key(spec, tmp, kchk, {(1, 2): ("key_na", "c")}, want_present=True)
+          ["verdict"] == NOT_OBTAINED)
+
     # --- disabled scenario: full fragment schema, SKIPPED-T0, exit 0 ---
     off = judge_scenario(spec, "OFF", tmp, meta={"run_id": "t"})
     check("disabled scenario SKIPPED-T0 + schema",

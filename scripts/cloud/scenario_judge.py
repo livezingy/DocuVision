@@ -202,11 +202,26 @@ def chk_key(spec, sdir, chk, run_dirs, want_present):
     objs, err = _for_each_result(sdir, chk, run_dirs)
     if objs is None:
         return _case(chk["id"], "key %s in every run" % chk["path"], err, NOT_OBTAINED)
+    expected = "key '%s' %s in every run" % (chk["path"], "present" if want_present else "absent")
     found = [_dig(o, chk["path"])[1] for o in objs]
-    ok = all(found) if want_present else not any(found)
-    return _case(chk["id"], "key '%s' %s in every run"
-                 % (chk["path"], "present" if want_present else "absent"),
-                 {"found_per_run": found}, "PASS" if ok else "FAIL")
+    req = chk.get("requires_key")
+    if req and want_present:
+        # Scope the gate to runs that produce the prerequisite tree: runs
+        # without it cannot carry the key by design (e.g. auto doc types
+        # have no v2 schema -> governance skips the verification step,
+        # governance.py:83-86; Ying decision 2027-01-01). No applicable
+        # run at all -> the gate was never exercised -> NOT-OBTAINED.
+        applicable = [_dig(o, req)[1] for o in objs]
+        if not any(applicable):
+            return _case(chk["id"], expected,
+                         {"note": "no run produces '%s'" % req,
+                          "applicable_per_run": applicable}, NOT_OBTAINED)
+        ok = all(f for f, a in zip(found, applicable) if a)
+        actual = {"found_per_run": found, "applicable_per_run": applicable}
+    else:
+        ok = all(found) if want_present else not any(found)
+        actual = {"found_per_run": found}
+    return _case(chk["id"], expected, actual, "PASS" if ok else "FAIL")
 
 
 def chk_count_zero(spec, sdir, chk, run_dirs):

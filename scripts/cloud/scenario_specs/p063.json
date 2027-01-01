@@ -60,7 +60,7 @@
         {"path": "test_data/testfiles/coi/coi_acord25_tampa_sample.pdf", "document_type": "coi", "fixture_class": "born-digital"},
         {"path": "test_data/testfiles/GeneralFiles/financial_report_scansim.pdf", "document_type": "auto", "fixture_class": "scanned"},
         {"path": "test_data/testfiles/invoices/sample-invoice.png", "document_type": "invoice", "fixture_class": "scanned"},
-        {"path": null, "document_type": "auto", "fixture_class": "rotated"}
+        {"path": "test_data/testfiles/invoices/sample-invoice-rot180.png", "document_type": "invoice", "fixture_class": "rotated"}
       ],
       "expected": [
         {"id": "S1-verification-summary-present", "type": "key_present", "artifact": "result", "path": "verification", "requires_key": "view.fields_v2", "source": "flag-on: orchestration step writes result[verification] (verification.py:426); scoped to runs producing view.fields_v2 per Ying decision 2027-01-01 -- auto doc types have no v2 schema (merge_fields_v2 -> None) and governance skips the step by design (governance.py:83-86), first-round evidence suite_20270101_155446 fixture2_run1"},
@@ -68,7 +68,7 @@
         {"id": "S1-scanned-source-membership", "type": "field_source_membership", "fixture_class": "scanned", "allowed": ["paddlex_rec", "none"], "source": "handoff section 4.3 G2 row: scanned in {paddlex_rec, none}"},
         {"id": "S1-scanned-no-verified-grounding", "type": "verdict_absent", "fixture_class": "scanned", "verdict": "verified_grounding", "source": "handoff section 4.3 G2 row 'no verified_grounding', scope narrowed to scanned class per Ying decision 2027-01-01 (scanned pages have no text layer -> quote line unreachable -> F3 step 3 impossible)"},
         {"id": "S1-paddlex-rec-observed", "type": "field_source_any", "fixture_class": "scanned", "source": "paddlex_rec", "min_count": 1, "source_note": "G2 row '>=1 field paddlex_rec' - hard gate on scanned runs (born-digital quote_grounding excluded from this denominator per Ying decision 2027-01-01)"},
-        {"id": "S1-rotated-fail-closed", "type": "field_source_membership", "fixture_class": "rotated", "allowed": ["none"], "source": "handoff section 4.3 G2 note: rotation path fail-closed downgrades to none (acceptance gate); fixture not yet provided -> NOT-OBTAINED until Ying supplies one"},
+        {"id": "S1-rotated-fail-closed", "type": "field_source_membership", "fixture_class": "rotated", "allowed": ["none"], "source": "handoff section 4.3 G2 note: rotation path fail-closed downgrades to none (acceptance gate); fixture supplied 2027-01-01: sample-invoice.png rotated 180 deg (image, no text layer; document_type=invoice so the v2 schema exists and the gate is exercisable -- auto would bypass verification)"},
         {"id": "S1-born-digital-verified-grounding-observation", "type": "observation", "artifact": "result", "path": "kie_fields_v2.fields", "record": "count of fields with verification.verdict == verified_grounding on born-digital runs; recorded as reading only, NOT a gate (Ying decision 2027-01-01)"}
       ]
     },

@@ -1,0 +1,96 @@
+{
+  "spec_version": "1.0.0",
+  "purpose": "P-063 unified cloud scenario suite (framework first round, decision (a) 2027-01-01)",
+  "plan": "TEMP/cloud-test-framework-plan-20270101.md (local only; W1/W6 frozen criteria)",
+  "pinned_head": "f94a387",
+  "scope_guard": {
+    "base_head": "f94a387",
+    "paths": ["backend", "packages"],
+    "rule": "git diff --stat <base_head> -- backend packages must be empty AND git status --porcelain -- backend packages must be empty (untracked leftovers do NOT show in diff - user directive 2027-01-01); full dirty list is recorded into summary/manifest regardless"
+  },
+  "normalization": {
+    "report": {
+      "applies_to": "proofpack:report.json",
+      "exclude_leaf_keys": ["processed_at", "generated_at", "task_id"],
+      "exclude_leaf_patterns": ["kie_[a-z]+(_[a-z]+)*_ms"],
+      "dump": {"indent": 2, "sort_keys": true, "ensure_ascii": false},
+      "sha256_prefix": 16,
+      "provenance": "handoff proposal 2026-12-31 section 12.1 G1 anchor e7bb861a7c64e53b; G7 criteria section 4.3 (4 keys header.processed_at / footer.generated_at / header.task_id / footer.task_id + 3 timing fields). Reproduced locally 2027-01-01 on TEMP/p1 off_run1 vs off_run2 proofpack report.json (pair-equal, prefix match)."
+    },
+    "result": {
+      "applies_to": "result.json",
+      "exclude_leaf_keys": ["file_path", "image_url", "processed_at"],
+      "exclude_leaf_patterns": ["kie_[a-z]+(_[a-z]+)*_ms", "processing_time_ms"],
+      "dump": {"indent": 2, "sort_keys": true, "ensure_ascii": false},
+      "sha256_prefix": 16,
+      "provenance": "pair-equality only (G7, handoff section 4.3 line: differences are processed_at / image_url / file_path / kie_*_ms / processing_time_ms). No absolute pin - identity/timing leaves differ per run by design."
+    }
+  },
+  "verdict_enums": {
+    "case": ["PASS", "FAIL", "NOT-OBTAINED", "SKIPPED-T0"],
+    "scenario": ["PASS", "FAIL", "BLOCKED"],
+    "suite_exit": {"PASS": 0, "FAIL": 1, "BLOCKED": 7}
+  },
+  "scenarios": [
+    {
+      "name": "S0-default-off-double-run",
+      "kind": "analyze",
+      "enabled": true,
+      "runs": 2,
+      "env_unset": ["KIE_VERIFICATION_ENABLED", "DOCUVISION_KIE_VERIFICATION_ENABLED"],
+      "env_set": {},
+      "fixtures": [
+        {"path": "test_data/testfiles/coi/coi_acord25_tampa_sample.pdf", "document_type": "coi", "fixture_class": "born-digital"}
+      ],
+      "expected": [
+        {"id": "G1-pair-normalized-sha-report", "type": "pair_normalized_sha", "artifact": "report", "expect_sha256": "e7bb861a7c64e53b", "source": "handoff 2026-12-31 section 12.1 G1 anchor"},
+        {"id": "G1-verification-key-absent", "type": "key_absent", "artifact": "result", "path": "verification", "source": "G1 default-off zero surface (verification.py:428 key absent when step never runs)"},
+        {"id": "G1-zero-new-keys", "type": "count_zero", "artifact": "result", "keys": ["verification", "bbox_page", "ocr_rec_by_page", "rasterized_pages", "kie_text_first_sources"], "source": "handoff section 12.1 G1 zero-new-key counts, all 0"},
+        {"id": "G7-result-pair-equal", "type": "pair_normalized_sha", "artifact": "result", "source": "handoff section 4.3 G7 pair equality after exclusion set"}
+      ]
+    },
+    {
+      "name": "S1-flag-on-fixtures",
+      "kind": "analyze",
+      "enabled": true,
+      "runs": 1,
+      "env_unset": ["KIE_VERIFICATION_ENABLED", "DOCUVISION_KIE_VERIFICATION_ENABLED"],
+      "env_set": {"KIE_VERIFICATION_ENABLED": "1"},
+      "fixtures": [
+        {"path": "test_data/testfiles/coi/coi_acord25_tampa_sample.pdf", "document_type": "coi", "fixture_class": "born-digital"},
+        {"path": "test_data/testfiles/GeneralFiles/financial_report_scansim.pdf", "document_type": "auto", "fixture_class": "scanned"},
+        {"path": "test_data/testfiles/invoices/sample-invoice.png", "document_type": "invoice", "fixture_class": "scanned"},
+        {"path": null, "document_type": "auto", "fixture_class": "rotated"}
+      ],
+      "expected": [
+        {"id": "S1-verification-summary-present", "type": "key_present", "artifact": "result", "path": "verification", "source": "flag-on: orchestration step writes result[verification] (verification.py:426)"},
+        {"id": "S1-born-digital-source-membership", "type": "field_source_membership", "fixture_class": "born-digital", "allowed": ["quote_grounding", "none"], "source": "handoff section 4.3 G2 row: born-digital PDF source in {quote_grounding, none}"},
+        {"id": "S1-scanned-source-membership", "type": "field_source_membership", "fixture_class": "scanned", "allowed": ["paddlex_rec", "none"], "source": "handoff section 4.3 G2 row: scanned in {paddlex_rec, none}"},
+        {"id": "S1-scanned-no-verified-grounding", "type": "verdict_absent", "fixture_class": "scanned", "verdict": "verified_grounding", "source": "handoff section 4.3 G2 row 'no verified_grounding', scope narrowed to scanned class per Ying decision 2027-01-01 (scanned pages have no text layer -> quote line unreachable -> F3 step 3 impossible)"},
+        {"id": "S1-paddlex-rec-observed", "type": "field_source_any", "fixture_class": "scanned", "source": "paddlex_rec", "min_count": 1, "source_note": "G2 row '>=1 field paddlex_rec' - hard gate on scanned runs (born-digital quote_grounding excluded from this denominator per Ying decision 2027-01-01)"},
+        {"id": "S1-rotated-fail-closed", "type": "field_source_membership", "fixture_class": "rotated", "allowed": ["none"], "source": "handoff section 4.3 G2 note: rotation path fail-closed downgrades to none (acceptance gate); fixture not yet provided -> NOT-OBTAINED until Ying supplies one"},
+        {"id": "S1-born-digital-verified-grounding-observation", "type": "observation", "artifact": "result", "path": "kie_fields_v2.fields", "record": "count of fields with verification.verdict == verified_grounding on born-digital runs; recorded as reading only, NOT a gate (Ying decision 2027-01-01)"}
+      ]
+    },
+    {
+      "name": "S2-golden-ratchet",
+      "kind": "pytest",
+      "enabled": false,
+      "skip_reason": "SKIPPED-T0: golden pytest segment belongs to T0 local tier per plan W6 (2027-01-01 Ying decision); cloud suite records the skip, never fakes a PASS",
+      "cmd": "python -m pytest tests/evidence/test_golden_baseline.py tests/test_accounting_golden.py -q",
+      "expected": [
+        {"id": "G4-golden-evidence-45-accounting-6", "type": "pytest_rc0", "source": "handoff section 12.1 G4: evidence 45 / accounting 6 asserted inside the tests (10 passed locally 2026-12-31)"}
+      ]
+    },
+    {
+      "name": "S3-ui-default-off",
+      "kind": "ui",
+      "enabled": true,
+      "expect": "default-off",
+      "script": "scripts/cloud/cloud_ui_verify.mjs",
+      "expected": [
+        {"id": "G5-zero-verification-rendering", "type": "ui_default_off", "source": "handoff section 12.1 G5: .verification-chip[data-verdict]=0, verification section=0, verification word count=0, console 0 error, network 0 failed, 7 /api/v1/* calls all 200"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,171 @@
+#!/usr/bin/env node
+// cloud_ui_verify.mjs -- T4 UI real-chain check (default-off zero rendering, P-063 G5).
+// Promoted from TEMP/p1/ui_g5_check.mjs (2027-01-01) with parameterization.
+//
+// Usage (local machine with frontend/node_modules playwright; needs a live backend):
+//   node scripts/cloud/cloud_ui_verify.mjs --base-url https://<host> \
+//        --api-key-env DOCUVISION_TRIAL_API_KEY --out-dir <dir> --expect default-off
+//
+// Auth: the key is read from the env var named by --api-key-env and injected
+// into localStorage ("docuvision_trial_key", per frontend/shared/trial-key.js)
+// via addInitScript BEFORE navigation, so the app's own fetch wrapper attaches
+// the X-API-Key header. The ?key= query form is NEVER used and the key is
+// never logged, never written to files.
+//
+// Frozen assertions (P-063 G5, handoff 2026-12-31 section 12.1):
+//   .verification-chip[data-verdict] == 0
+//   verification section/selector count == 0
+//   "verification" word occurrences in body text == 0
+//   console errors == 0, failed network requests == 0
+//   exactly 7 /api/v1/* responses, all HTTP 200
+// Output: <out-dir>/ui_g5_readings.json + <out-dir>/ui_default_off.png.
+// Exit: 0 all assertions true; 1 otherwise (readings still written, never faked).
+
+import { createRequire } from 'module';
+import { existsSync, mkdirSync, writeFileSync } from 'fs';
+import { dirname, resolve } from 'path';
+import { fileURLToPath } from 'url';
+
+const scriptDir = dirname(fileURLToPath(import.meta.url));
+const repoRoot = resolve(scriptDir, '..', '..');
+
+function parseArgs(argv) {
+  const args = { expect: 'default-off', apiKeyEnv: 'DOCUVISION_TRIAL_API_KEY' };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--base-url') args.baseUrl = argv[++i];
+    else if (a === '--api-key-env') args.apiKeyEnv = argv[++i];
+    else if (a === '--out-dir') args.outDir = argv[++i];
+    else if (a === '--expect') args.expect = argv[++i];
+    else if (a === '--file') args.file = argv[++i];
+    else if (a === '--playwright') args.playwright = argv[++i];
+    else throw new Error(`unknown arg: ${a}`);
+  }
+  if (!args.baseUrl || !args.outDir) {
+    throw new Error('--base-url and --out-dir are required');
+  }
+  if (args.expect !== 'default-off') {
+    throw new Error(`unsupported --expect '${args.expect}' (only 'default-off' is frozen)`);
+  }
+  return args;
+}
+
+function fail(msg) {
+  console.error(`[ui-verify][FATAL] ${msg}`);
+  process.exit(2);
+}
+
+const args = (() => {
+  try { return parseArgs(process.argv.slice(2)); }
+  catch (e) { fail(e.message); }
+})();
+
+const key = process.env[args.apiKeyEnv] || '';
+if (!key) {
+  fail(`env ${args.apiKeyEnv} is empty: the first round enables DOCUVISION_TRIAL_API_KEY; ` +
+       'a key-less run would turn every /api/v1/* into 401 (auth problem, not service down)');
+}
+
+const playwrightCandidates = [
+  args.playwright,
+  resolve(repoRoot, 'frontend', 'node_modules', 'playwright'),
+].filter(Boolean);
+const playwrightPath = playwrightCandidates.find((p) => existsSync(p));
+if (!playwrightPath) fail('playwright not found; pass --playwright <path> or install frontend deps');
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(playwrightPath);
+const fixture = resolve(repoRoot, args.file || 'test_data/testfiles/invoices/sample-invoice.png');
+if (!existsSync(fixture)) fail(`fixture missing: ${fixture}`);
+mkdirSync(args.outDir, { recursive: true });
+
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+const consoleErrors = [];
+const failedRequests = [];
+const apiResponses = [];
+
+page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
+page.on('pageerror', (e) => consoleErrors.push(`PAGEERROR: ${e.message}`));
+page.on('requestfailed', (r) => failedRequests.push(`${r.method()} ${r.url()} ${r.failure()?.errorText}`));
+page.on('response', (r) => {
+  if (r.url().includes('/api/v1/')) {
+    apiResponses.push({ status: r.status(), method: r.request().method(),
+                        path: r.url().split('/api/v1')[1] });
+  }
+});
+
+try {
+  // inject the trial key before any page script runs (trial-key.js reads it)
+  await page.addInitScript((k) => {
+    window.localStorage.setItem('docuvision_trial_key', k);
+  }, key);
+
+  await page.goto(args.baseUrl, { waitUntil: 'networkidle', timeout: 60000 });
+  await page.setInputFiles('#fileInput', fixture);
+  await page.getByRole('button', { name: 'Run Analysis' }).click();
+  await page.waitForFunction(() => {
+    const t = document.body.innerText || '';
+    return /processing results/i.test(t) && /summary/i.test(t) && !/processing queue\s*1/i.test(t);
+  }, { timeout: 240000 }).catch((e) => console.log('WAIT_NOTE:', e.message));
+  await page.waitForTimeout(3000);
+
+  const summary = await page.evaluate(() => {
+    const text = document.body.innerText || '';
+    return {
+      title: document.title,
+      verificationChipCount: document.querySelectorAll('.verification-chip[data-verdict]').length,
+      verificationSectionCount:
+        document.querySelectorAll('[id*=verification], [class*=verification-section]').length,
+      verificationWordCount: (text.match(/verification/gi) || []).length,
+      queueText: (text.match(/Processing Queue \d+/) || [''])[0],
+      hasResults: /Processing Results/.test(text) && /FIELDS/.test(text),
+    };
+  });
+
+  const apiOk = apiResponses.length === 7 && apiResponses.every((r) => r.status === 200);
+  const assertions = {
+    zeroVerificationChips: summary.verificationChipCount === 0,
+    zeroVerificationSections: summary.verificationSectionCount === 0,
+    zeroVerificationWords: summary.verificationWordCount === 0,
+    zeroConsoleErrors: consoleErrors.length === 0,
+    zeroFailedRequests: failedRequests.length === 0,
+    apiCalls7All200: apiOk,
+  };
+  await page.screenshot({ path: resolve(args.outDir, 'ui_default_off.png'), fullPage: true });
+
+  const readings = {
+    base_url: args.baseUrl,
+    expect: args.expect,
+    fixture: fixture,
+    api_key_env: args.apiKeyEnv,
+    key_logged: false,
+    query_key_used: false,
+    summary,
+    console_errors: consoleErrors,
+    failed_requests: failedRequests,
+    api_responses: apiResponses,
+    assertions,
+    verdict: Object.values(assertions).every(Boolean) ? 'PASS' : 'FAIL',
+  };
+  writeFileSync(resolve(args.outDir, 'ui_g5_readings.json'),
+                JSON.stringify(readings, null, 2));
+  console.log('UI_G5:', JSON.stringify(readings, null, 2));
+  process.exitCode = readings.verdict === 'PASS' ? 0 : 1;
+} catch (e) {
+  // runtime failure (backend down / timeout / navigation error): record honest
+  // FAIL readings, never fabricate a PASS
+  const readings = {
+    base_url: args.baseUrl,
+    expect: args.expect,
+    error: `${e.name}: ${e.message}`,
+    assertions: { completedWithoutError: false },
+    verdict: 'FAIL',
+  };
+  writeFileSync(resolve(args.outDir, 'ui_g5_readings.json'),
+                JSON.stringify(readings, null, 2));
+  console.log('UI_G5:', JSON.stringify(readings, null, 2));
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+}

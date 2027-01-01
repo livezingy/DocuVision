@@ -6,7 +6,10 @@
 # scripts/cloud/README.md (section "统一场景总控 T2"). Skeleton per
 # docs/R&D/runs/cloud-test-orchestration-20261231.md section 3 (local only):
 # per scenario: stop_server -> start_server(env -u/env_set) -> wait_up ->
-# run -> collect -> judge -> stop_server; fail fast, keep the scene, no retry.
+# run -> collect -> judge -> stop_server; fail fast on FAIL (judge exit 1) only -
+# BLOCKED (judge exit 7, artifacts missing) is recorded as NOT-OBTAINED and the
+# next scenario still runs; keep the scene, no retry. Each fixture executes
+# `runs` repetitions -> fixture<j>_run<r>/ as declared in the spec.
 #
 # Usage (Cloud Studio GPU / Linux, from scripts/cloud/):
 #   bash scenario_suite_verify.sh                       # pinned via spec
@@ -53,6 +56,8 @@ PID_FILE="$SCRIPT_DIR/.scenario_suite_server_pid"
 
 log() { echo "[suite] $*"; }
 die() { echo "[suite][FATAL] $*" >&2; exit 1; }
+# Provisional python for the --self-test path; re-resolved AFTER venv activation
+# (a PATH captured pre-activation would pin START_CMD to the system interpreter).
 PY="$(command -v python3 || command -v python)" || die "python not found"
 # MSYS/git-bash path normalization (no-op on Linux): give Windows Python / NTFS
 # tools a mixed form (D:/...) instead of the POSIX form (/d/...)
@@ -86,7 +91,7 @@ SELF_TEST=0
 for arg in "$@"; do
   case "$arg" in
     --self-test) SELF_TEST=1 ;;
-    -h|--help) sed -n '2,30p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,35p' "$0"; exit 0 ;;
     *) die "unknown arg: $arg" ;;
   esac
 done
@@ -142,6 +147,8 @@ if [ -n "$VENV_DIR" ] && [ -f "$VENV_DIR/bin/activate" ]; then
   # shellcheck disable=SC1091
   source "$VENV_DIR/bin/activate"
   log "venv activated: $VENV_DIR"
+  PY="$(command -v python3 || command -v python)" || die "python not found after venv activation"
+  log "PY=$PY (resolved after venv activation)"
 fi
 if [ -z "$REPO_DIR" ]; then
   d="$SCRIPT_DIR"
@@ -215,12 +222,24 @@ start_server() {  # $1=scenario_dir
   wait_up || die "server not responding in 240s (tail: $(tail -5 "$1/server.log"))"
 }
 
-analyze_submit() {  # $1=fixture(abs) $2=doc_type $3=run_dir ; echoes task_id
-  local resp task_id
-  resp="$(curl -s -X POST "$BASE_URL/api/v1/analyze" "${AUTH[@]}" \
-    -F "file=@$1" -F "enable_kie=true" -F "enable_layout=true" -F "document_type=$2")"
-  task_id="$(printf '%s' "$resp" | "$PY" -c "import sys,json;print(json.load(sys.stdin).get('task_id',''))" 2>/dev/null || true)"
-  [ -n "$task_id" ] || die "analyze submit failed: ${resp:0:200}"
+analyze_submit() {  # $1=fixture(abs) $2=doc_type $3=run_dir ; echoes task_id, rc!=0 on failure
+  # NOTE: this runs inside $( ) - `die`/`exit` here would only kill the subshell
+  # and let the caller continue with an empty task_id; the caller checks rc and
+  # aborts in the main shell. Raw response + HTTP status are kept as evidence.
+  local status task_id
+  status="$(curl -s -o "$3/analyze_submit.json" -w '%{http_code}' \
+    -X POST "$BASE_URL/api/v1/analyze" "${AUTH[@]}" \
+    -F "file=@$1" -F "enable_kie=true" -F "enable_layout=true" -F "document_type=$2" || true)"
+  task_id="$("$PY" -c "import json,sys
+try:
+    print(json.load(open(sys.argv[1], encoding='utf-8')).get('task_id',''))
+except Exception:
+    print('')" "$3/analyze_submit.json" 2>/dev/null || true)"
+  if [ -z "$task_id" ]; then
+    echo "[suite][analyze] submit failed: http=${status:-000} body=$(head -c 200 "$3/analyze_submit.json" 2>/dev/null)" >&2
+    [ "$status" = "401" ] && echo "[suite][analyze] HTTP 401 = auth problem (check DOCUVISION_TRIAL_API_KEY), not a service outage" >&2
+    return 1
+  fi
   echo "$task_id"
 }
 
@@ -257,7 +276,9 @@ for sc in spec["scenarios"]:
         lines.append("FX\t%s\t%d\t%s\t%s\t%s" % (
             name, i, fx.get("path") or "-", fx.get("document_type", "auto"),
             fx.get("fixture_class", "unclassified")))
-open(out, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+# newline="\n" keeps the TSV LF-terminated on Windows too: text-mode CRLF left a
+# trailing CR on the last column (runs="2\r" -> `seq` failed, env values broke).
+open(out, "w", encoding="utf-8", newline="\n").write("\n".join(lines) + "\n")
 PYEOF
 [ -s "$PLAN_FILE" ] || die "spec plan generation failed"
 
@@ -296,10 +317,13 @@ while IFS=$'\t' read -r tag name kind enabled runs; do
         continue
       fi
       [ -f "$REPO_DIR/$fpath" ] || die "fixture missing: $REPO_DIR/$fpath"
-      RDIR="$SDIR/fixture${idx}_run1"; mkdir -p "$RDIR"
-      task_id="$(analyze_submit "$REPO_DIR/$fpath" "$dtype" "$RDIR")"
-      log "fixture $idx ($fclass) task_id=$task_id"
-      analyze_collect "$task_id" "$RDIR"
+      for r in $(seq 1 "$runs"); do
+        RDIR="$SDIR/fixture${idx}_run${r}"; mkdir -p "$RDIR"
+        task_id="$(analyze_submit "$REPO_DIR/$fpath" "$dtype" "$RDIR")" \
+          || die "analyze submit failed for fixture $idx run $r/$runs (see [suite][analyze] above; scene kept in $SDIR)"
+        log "fixture $idx ($fclass) run $r/$runs task_id=$task_id"
+        analyze_collect "$task_id" "$RDIR"
+      done
     done < "$PLAN_FILE"
     stop_server
   elif [ "$kind" = "pytest" ]; then
@@ -329,8 +353,15 @@ while IFS=$'\t' read -r tag name kind enabled runs; do
   JRC=$?
   SCENARIO_VERDICT["$name"]="$(printf '%s' "$JUDGE_OUT" | "$PY" -c "import sys,json;print(json.load(sys.stdin)['verdict'])" 2>/dev/null || echo UNKNOWN)"
   log "scenario $name verdict=${SCENARIO_VERDICT[$name]} (judge exit=$JRC, ${ELAPSED}s)"
-  if [ "$JRC" != "0" ]; then
-    log "FAIL-FAST: scene kept in $SDIR; no retry, no criteria relaxation"
+  if [ "$JRC" = "1" ]; then
+    log "FAIL-FAST: FAIL verdict, scene kept in $SDIR; no retry, no criteria relaxation"
+    SUITE_EXIT=1
+    break
+  elif [ "$JRC" = "7" ]; then
+    log "BLOCKED (exit 7): missing artifacts recorded as NOT-OBTAINED, not faked; continuing (fail-fast is for FAIL only)"
+    [ "$SUITE_EXIT" = "0" ] && SUITE_EXIT=7
+  elif [ "$JRC" != "0" ]; then
+    log "unexpected judge exit $JRC; stopping"
     SUITE_EXIT=$JRC
     break
   fi
@@ -371,7 +402,14 @@ if [ "$SCENARIO_DRY" = "1" ]; then
   exit 0
 fi
 TARBALL="suite_${RUN_ID}_${HEAD_NOW}_$(date +%Y%m%d_%H%M%S).tar.gz"
-( cd "$OUT_DIR" && tar -czf "$TARBALL" --exclude="*.tar.gz" . ) || die "tar failed"
+# archive from OUTSIDE the tree with a RELATIVE archive name:
+#  - inside the tree -> GNU tar exits 1 ("file changed as we read it"), masking SUITE_EXIT
+#  - absolute Windows path ("C:/...") -> tar reads "C:" as a remote host (rsh)
+TAR_TMPDIR="$(mktemp -d)" || die "cannot create tar temp dir"
+( cd "$TAR_TMPDIR" && tar -czf "suite.tar.gz" -C "$OUT_DIR" --exclude="*.tar.gz" . ) \
+  || die "tar failed"
+mv "$TAR_TMPDIR/suite.tar.gz" "$OUT_DIR/$TARBALL" || die "cannot move tarball into $OUT_DIR"
+rm -rf "$TAR_TMPDIR"
 log "artifacts: $OUT_DIR ($TARBALL)"
 if [ "$COS_UPLOAD" = "1" ]; then
   if command -v coscmd >/dev/null 2>&1 && [ -n "${COS_PREFIX:-}" ]; then

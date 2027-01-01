@@ -13,13 +13,19 @@
 // never logged, never written to files.
 //
 // Frozen assertions (P-063 G5, handoff 2026-12-31 section 12.1):
+//   results rendered (precondition: "Processing Results" + FIELDS present, so
+//     the zero-counters below cannot pass on an empty page)
 //   .verification-chip[data-verdict] == 0
 //   verification section/selector count == 0
 //   "verification" word occurrences in body text == 0
 //   console errors == 0, failed network requests == 0
 //   exactly 7 /api/v1/* responses, all HTTP 200
 // Output: <out-dir>/ui_g5_readings.json + <out-dir>/ui_default_off.png.
-// Exit: 0 all assertions true; 1 otherwise (readings still written, never faked).
+// Verdicts: PASS | FAIL (a frozen assertion is false) | AUTH-DENIED (any
+// /api/v1/* answered 401/403 - auth problem, not a product defect) | BLOCKED
+// (the flow could not run: navigation timeout / backend unreachable).
+// Exit: 0 PASS, 1 FAIL, 7 BLOCKED, 8 AUTH-DENIED, 2 CONFIG (args / playwright /
+// fixture / empty key env). Readings are ALWAYS written, never faked.
 
 import { createRequire } from 'module';
 import { existsSync, mkdirSync, writeFileSync } from 'fs';
@@ -50,20 +56,21 @@ function parseArgs(argv) {
   return args;
 }
 
-function fail(msg) {
+function fail(msg, code = 2) {
   console.error(`[ui-verify][FATAL] ${msg}`);
-  process.exit(2);
+  process.exit(code);
 }
 
 const args = (() => {
   try { return parseArgs(process.argv.slice(2)); }
-  catch (e) { fail(e.message); }
+  catch (e) { fail(e.message, 2); }
 })();
 
 const key = process.env[args.apiKeyEnv] || '';
 if (!key) {
   fail(`env ${args.apiKeyEnv} is empty: the first round enables DOCUVISION_TRIAL_API_KEY; ` +
-       'a key-less run would turn every /api/v1/* into 401 (auth problem, not service down)');
+       'a key-less run would turn every /api/v1/* into 401 (auth problem, not service down)',
+       8);
 }
 
 const playwrightCandidates = [
@@ -124,7 +131,9 @@ try {
   });
 
   const apiOk = apiResponses.length === 7 && apiResponses.every((r) => r.status === 200);
+  const authDenied = apiResponses.some((r) => r.status === 401 || r.status === 403);
   const assertions = {
+    resultsRendered: summary.hasResults === true,
     zeroVerificationChips: summary.verificationChipCount === 0,
     zeroVerificationSections: summary.verificationSectionCount === 0,
     zeroVerificationWords: summary.verificationWordCount === 0,
@@ -134,6 +143,9 @@ try {
   };
   await page.screenshot({ path: resolve(args.outDir, 'ui_default_off.png'), fullPage: true });
 
+  let verdict = 'PASS';
+  if (authDenied) verdict = 'AUTH-DENIED';
+  else if (!Object.values(assertions).every(Boolean)) verdict = 'FAIL';
   const readings = {
     base_url: args.baseUrl,
     expect: args.expect,
@@ -146,26 +158,28 @@ try {
     failed_requests: failedRequests,
     api_responses: apiResponses,
     assertions,
-    verdict: Object.values(assertions).every(Boolean) ? 'PASS' : 'FAIL',
+    verdict,
   };
   writeFileSync(resolve(args.outDir, 'ui_g5_readings.json'),
                 JSON.stringify(readings, null, 2));
   console.log('UI_G5:', JSON.stringify(readings, null, 2));
-  process.exitCode = readings.verdict === 'PASS' ? 0 : 1;
+  process.exitCode = verdict === 'PASS' ? 0 : (verdict === 'AUTH-DENIED' ? 8 : 1);
 } catch (e) {
-  // runtime failure (backend down / timeout / navigation error): record honest
-  // FAIL readings, never fabricate a PASS
+  // the flow could not run (backend unreachable / navigation timeout / runtime
+  // error): honest BLOCKED readings, never a fabricated PASS and never blamed
+  // on the frozen assertions
   const readings = {
     base_url: args.baseUrl,
     expect: args.expect,
     error: `${e.name}: ${e.message}`,
+    api_responses: apiResponses,
     assertions: { completedWithoutError: false },
-    verdict: 'FAIL',
+    verdict: 'BLOCKED',
   };
   writeFileSync(resolve(args.outDir, 'ui_g5_readings.json'),
                 JSON.stringify(readings, null, 2));
   console.log('UI_G5:', JSON.stringify(readings, null, 2));
-  process.exitCode = 1;
+  process.exitCode = 7;
 } finally {
   await browser.close();
 }

@@ -22,10 +22,10 @@
 | `r004_n8n_rebuild.sh` | R-004 n8n 容器一键重建（Cloud Studio）：删卷/保卷（`DEL_VOLUME=0` 幂等恢复）双模式，内置加密密钥幂等固化（/root/.n8n_enc_key）、平台代理域名 URL、/files/watch 文件白名单、5678 端口哨兵（python3 → 15678 桥接）、四验（healthz ×2 / pin 版本 / 域名透传）；删卷前自动快照至 `BACKUP_DIR`（不进 git）。真源 = `runs/R-004/attachments/2026-11-16-n8n-local/handoff-flowb-closure-2026-11-20-v3.md` §3 |
 | `cloud_r003_r004_verify.sh` | R-003 (P-042) + R-004 (P-043) 云侧一键取证：版本核验 → 契约单测面（R-004 webhook 对账/文档==55/OpenAPI + R-003 batch export/同源同值 + E1 pin + docs 对账）→（`RUN_E2E=1`）R-004 AC1 闭环观察（GPU 后端 + n8n `database.sqlite` 的 `execution_entity` trigger success 计数 + watch CSV 落盘，只读）→（`RUN_SHEETS=1`）R-003 Sheets 真连接幂等（Google SA 凭据；探针走被测服务 `export_batch_to_sheets` 同 batch 两跑，断言 rows 相等 + `replaced_tasks>=1`，独立 worksheet 不碰 sheet1）→ 判定 → verdict 草稿 + 回传清单 + tar 打包。自包含 Python 探针，纯 ASCII，`--self-test` 8/8（出处 = `runs/R-004/attachments/2026-11-16-n8n-local/handoff-cloud-verify-2026-11-17.md`） |
 | `p4_evidence_verify.sh` | P-KIE-P4 (W1/W2/W3) 云侧一键取证（2026-12-25，真源 = `runs/kie-presentation/pack-p4-wiring-v1.md` @ `11f47738` + trace §5 命令清单，鉴权按 `trial_auth.py` 修正为 `X-API-Key`）：版本核验（默认钉 `EXPECTED_HEAD=f0f882b` 祖先模式）→ P4 契约单测（endpoints/proofpack CLI/sheets rows/route faces，mock 无 GPU）→（`RUN_PROOFPACK=1`）W2 真链：analyze 图片样本 → `GET /tasks/{id}/proofpack` → zip 五条目/manifest `input_kind:image`/report 三键/负向 404 断言 →（`RUN_SHEETS=1`，需 `GOOGLE_CRED`+`GOOGLE_SHEET_ID`）W3 真链：`table_template` 映射样本 → `sheets-push` 幂等两跑（`appended>0`/`replaced_tasks 0→≥1`/行数守恒 + `cred_leak` 布尔核验）→（`RUN_SHEETS_409=1`）无凭据后端 409 腿 →（`MAKE_PERTURBED=1`）合成 perturbed 收据 PNG（UI-EN-04 手工夹具，synthetic 标注）→ 判定 → verdict 草稿 + 回传清单 + tar 打包。UI trial 截图面不可自动化，始终生成 `p4_ui_manual_checklist.md` 手工清单。自包含 Python 探针，纯 ASCII，`--self-test` 8/8 |
-| `scenario_suite_verify.sh` | **统一多场景总控（T2，2027-01-01 P-063 框架首轮）**：读 `scenario_specs/p063.json` 场景表 → 逐场景串行 `stop_server → start_server(env -u/env_set) → wait_up → run → collect → judge → stop_server`，fail-fast **仅对 FAIL 停场**（BLOCKED 记录 NOT-OBTAINED 后继续下一场景）、不重试不回改判据；每夹具按 spec `runs` 重复 `fixture<j>_run<r>`；末尾 manifest.json（逐文件 sha256/size）+ summary.txt + tar.gz；可选 `COS_UPLOAD=1`（coscmd 缺失 → `B-NOT-OBTAINED` 如实记录）；**不关机**。钉版 = scope_guard 模式（见下 §钉版口径扩展）。`--self-test` 6/6（含未跟踪残留拦截）；`SCENARIO_DRY=1` 只打印计划 |
-| `scenario_judge.py` | 判定器（⑨ 机械层）：读 spec + 场景结果目录 → 冻结判据逐条出 `PASS/FAIL/NOT-OBTAINED`，场景聚合 `PASS/FAIL/BLOCKED/SKIPPED-T0`；归一化剔除集 + sha256 复算（report 锚 `e7bb861a7c64e53b` 由 spec `normalization` 定义）；缺件如实 `NOT-OBTAINED` 不补造。`--self-test` 15/15（合成夹具，不碰网络/GPU/仓内夹具） |
-| `cloud_fetch_verify.py` | 本机双路取数（⑧A/⑧B）+ 双源对账：A 路 `requests` + `X-API-Key` 头取 `/api/v1/health|engines|tasks/{id}/result|proofpack`（**禁 `?key=`**；**401 单独归因 `AUTH-DENIED`(exit 8)，不混 BLOCKED**）；B 路 COS：`qcloud_cos` SDK（import 后校验 `__file__` 落在 `sys.prefix` 内，外借包视为不可用）→ 预签名 URL（`--cos-url`）→ 本机归档（`--cos-dir`）→ 均缺则 `B-NOT-OBTAINED`；对账逐 manifest 条目 sha256/size，缺件 `NOT-OBTAINED`、哈希/尺寸不符 `FAIL`。`--self-test` 9/9（loopback mock，不出网） |
-| `cloud_ui_verify.mjs` | T4 UI 真链（P-063 G5，参数化晋升自 `TEMP/p1/ui_g5_check.mjs`）：`--base-url/--api-key-env/--out-dir/--expect default-off`；key 经 `addInitScript` 写 localStorage（对齐 `frontend/shared/trial-key.js`），禁 `?key=`、key 不落日志；冻结断言 = verification chip/分区/字样全 0 + Console 0 error + Network 0 failed + 7 个 `/api/v1/*` 全 200；截图 + `ui_g5_readings.json`；异常落 FAIL readings 不裸栈。真跑需本机 Playwright（`frontend/node_modules`）+ 活后端 |
+| `scenario_suite_verify.sh` | **统一多场景总控（T2，2027-01-01 P-063 框架首轮）**：读 `scenario_specs/p063.json` 场景表 → 逐场景串行 `stop_server → start_server(env -u/env_set) → wait_up → auth_preflight → run → collect → judge → stop_server`，fail-fast **仅对 FAIL 停场**（BLOCKED 记录 NOT-OBTAINED 后继续下一场景）、不重试不回改判据；每夹具按 spec `runs` 重复 `fixture<j>_run<r>`；**鉴权预检**（`/api/v1/engines` 401/403 → `AUTH-DENIED` exit 8）、**提交/取件落盘校验**（非 200 不落正件，错误体留 `.tmp` + 状态码）；超时 `TASK_TIMEOUT`(1800s 轮询) / `SCENARIO_TIMEOUT`(900s 场景硬预算，轮询钳制 + pytest/node 受 `timeout`)；`summary.txt` 按计划顺序列出**每个**场景判定（disabled=`SKIPPED-T0`、未跑到=`NOT-RUN (...)`、中断=`ABORTED (rc=N)`）；manifest.json（逐文件 sha256/size，**含 summary.txt**）+ tar.gz 在场景循环之后仍写出；可选 `COS_UPLOAD=1`（结果写 `cos_upload.txt`，缺失/failed → `B-NOT-OBTAINED` 如实记录）；**不关机**。钉版 = scope_guard 模式（见下 §钉版口径扩展）。`--self-test` 7/7（未跟踪残留拦截 + 嵌套 DRY 校验 plan LF-only 与 summary 判定行） |
+| `scenario_judge.py` | 判定器（⑨ 机械层）：读 spec + 场景结果目录 → 冻结判据逐条出 `PASS/FAIL/NOT-OBTAINED`，场景聚合 `PASS/FAIL/BLOCKED/SKIPPED-T0`；归一化剔除集 + sha256 复算（report 锚 `e7bb861a7c64e53b` 由 spec `normalization` 定义）；缺件**与不可读件**（截断 JSON、非 zip 的 proofpack、缺 report.json）一律 `NOT-OBTAINED` 不补造、不抛栈；UI readings 的 `BLOCKED`/`AUTH-DENIED` 记 `NOT-OBTAINED`。`--self-test` 23/23（合成夹具，不碰网络/GPU/仓内夹具；自检拆至 `scenario_judge_selftest.py` 以守 500 行预算） |
+| `cloud_fetch_verify.py` | 本机双路取数（⑧A/⑧B）+ 双源对账：A 路 `requests` + `X-API-Key` 头取 `/api/v1/health|engines|tasks/{id}/result|proofpack`（**禁 `?key=`**；401/403 → `AUTH-DENIED`(8)，404/5xx → `FAIL`，传输错误 → `BLOCKED`）；B 路 COS **按套件真实产物=单个 tarball** 支持 bundle（`--cos-bundle-key` SDK 单对象 / `--cos-url` 的 `.tar.gz` 条目 / `--cos-archive`/`--cos-dir` 的 tarball 或按 manifest 命名的目录），亦支持逐名对象（自动建父目录）；`qcloud_cos` SDK import 后校验 `__file__` 落在 `sys.prefix`（`commonpath`）内，外借包不可用；传输/凭据/权限错误降级 `NOT-OBTAINED`（不记 FAIL），**空获取不报 PASS**；对账只认 B 路得件（A 路是独立活样本），逐 manifest 条目 sha256/size，拒绝 `..`/绝对路径条目。优先级 `FAIL > AUTH-DENIED > BLOCKED > PASS`（401 不被缺 COS 掩盖）。`--self-test` 17/17（loopback mock，断言服务端实收路径无 `?`） |
+| `cloud_ui_verify.mjs` | T4 UI 真链（P-063 G5，参数化晋升自 `TEMP/p1/ui_g5_check.mjs`）：`--base-url/--api-key-env/--out-dir/--expect default-off`；key 经 `addInitScript` 写 localStorage（对齐 `frontend/shared/trial-key.js`），禁 `?key=`、key 不落日志；冻结断言 = **结果真渲染（`resultsRendered` 前置断言）** + verification chip/分区/字样全 0 + Console 0 error + Network 0 failed + 7 个 `/api/v1/*` 全 200；读数判定 `PASS`/`FAIL`/`AUTH-DENIED`(任一 `/api/v1/*` 401/403)/`BLOCKED`(流程跑不起来)；退出码 0/1/8/7/2(config)；截图 + `ui_g5_readings.json`，异常落读数不裸栈。真跑需本机 Playwright（`frontend/node_modules`）+ 活后端 |
 
 ## 用法
 
@@ -208,7 +208,7 @@ EXPECTED_HEAD=d26bfa0 STRICT_HEAD=1 bash r005_cloud_verify.sh   # 正式轮次�
 
 ## 统一场景总控（T2）+ 判定器 + 双路取数（2027-01-01，P-063 框架首轮）
 
-> 出处：`TEMP/cloud-test-framework-plan-20270101.md`（local only，Ying 2027-01-01 拍板三项：钉版=(a) 新分支 + scope_guard、COS SDK 本机取回、首轮启用 `DOCUVISION_TRIAL_API_KEY`）；编排骨架 = `docs/R&D/runs/cloud-test-orchestration-20261231.md` §3。
+> 出处：`TEMP/cloud-test-framework-plan-20270101.md`（local only，Ying 2027-01-01 拍板三项：钉版=(a) 新分支 + scope_guard、COS SDK 本机取回、首轮启用 `DOCUVISION_TRIAL_API_KEY`；归档副本见 `docs/R&D/runs/p-063/cloud-test-framework-plan-20270101.md`）；编排骨架 = `docs/R&D/runs/cloud-test-orchestration-20261231.md` §3。
 > 判据单一真源 = `scenario_specs/p063.json`（数据，非代码；判据预写死，不在读数后改）。
 
 ### 钉版口径扩展（scope_guard 模式，决议 (a)）
@@ -227,9 +227,10 @@ EXPECTED_HEAD=d26bfa0 STRICT_HEAD=1 bash r005_cloud_verify.sh   # 正式轮次�
 bash scenario_suite_verify.sh                          # 云端：钉 spec 的 pinned_head
 EXPECTED_HEAD=f94a387 bash scenario_suite_verify.sh    # 显式钉版
 RUN_UI=1 bash scenario_suite_verify.sh                 # 云端同跑 UI 腿（默认委托给本机）
+TASK_TIMEOUT=1800 SCENARIO_TIMEOUT=900 bash scenario_suite_verify.sh   # 超时覆盖（轮询 / 场景硬预算）
 COS_UPLOAD=1 COS_PREFIX=<prefix> bash scenario_suite_verify.sh   # 云侧上行（缺 coscmd -> B-NOT-OBTAINED）
 SCENARIO_DRY=1 bash scenario_suite_verify.sh           # 只打印计划不执行
-bash scenario_suite_verify.sh --self-test              # 本机 6/6（含未跟踪残留拦截）
+bash scenario_suite_verify.sh --self-test              # 本机 7/7（含未跟踪残留拦截 + 嵌套 DRY）
 
 # 判定器（本机可测）
 python scripts/cloud/scenario_judge.py --self-test
@@ -238,8 +239,9 @@ python scripts/cloud/scenario_judge.py --spec scripts/cloud/scenario_specs/p063.
 
 # 本机取数（A=API 直取 + B=COS 取回 + 对账；key 只经环境变量）
 python scripts/cloud/cloud_fetch_verify.py --self-test
-python scripts/cloud/cloud_fetch_verify.py --api-base <url> --out-dir <dir> \
-  --task-id <id> --manifest <manifest.json> [--cos-dir <本地归档> | --cos-url <urls.json>]
+python scripts/cloud/cloud_fetch_verify.py --api-base <url> --out-dir <dir> --task-id <id> \
+  --manifest <manifest.json> [--cos-archive suite.tar.gz | --cos-bundle-key <object key> \
+  | --cos-url <urls.json> | --cos-dir <按 manifest 命名的目录或 .tar.gz>]
 
 # T4 UI（本机 Playwright + 活后端）
 DOCUVISION_TRIAL_API_KEY=<key> node scripts/cloud/cloud_ui_verify.mjs \
@@ -250,28 +252,42 @@ DOCUVISION_TRIAL_API_KEY=<key> node scripts/cloud/cloud_ui_verify.mjs \
 
 | 层级 | 枚举 | 退出码 |
 |---|---|---|
-| case（judge / fetch） | `PASS` / `FAIL` / `NOT-OBTAINED`（缺件，不补造） / `SKIPPED-T0` | — |
+| case（judge / fetch） | `PASS` / `FAIL` / `NOT-OBTAINED`（缺件或不可读，不补造） / `SKIPPED-T0` | — |
 | 场景（judge） | `PASS` / `FAIL` / `BLOCKED` / `SKIPPED-T0` | 0 / 1 / 7 / 0 |
-| 套件（suite） | 任一 FAIL → 1（立即停场）；任一 BLOCKED → 7（缺件如实记录，继续下一场景）；否则 0 | 0/1/7 |
-| 取数（fetch） | `FAIL` / `BLOCKED`/`NOT-OBTAINED` / **`AUTH-DENIED`（401 专项归因）** | 1 / 7 / **8** |
+| 套件（suite） | 任一 FAIL → 1（立即停场）；任一 BLOCKED → 7（缺件如实记录，继续下一场景）；setup/运输中断 → 1（`ABORTED`）；**鉴权 401/403 → 8**；否则 0 | 0/1/7/**8** |
+| UI（mjs） | `PASS` / `FAIL` / `BLOCKED` / `AUTH-DENIED`（任一 `/api/v1/*` 401/403） | 0 / 1 / 7 / **8**（`2`=config） |
+| 取数（fetch） | `FAIL` / `BLOCKED`/`NOT-OBTAINED` / **`AUTH-DENIED`（401/403 专项归因）**；优先级 `FAIL > AUTH-DENIED > BLOCKED > PASS` | 1 / 7 / **8** |
 
-- **401 ≠ 服务挂**：A 路任何端点 401 → `AUTH-DENIED`（提示检查 `DOCUVISION_TRIAL_API_KEY`），不混入 BLOCKED
-  （2027-01-01 Ying 指令；wait_up 同理把 200/401 都视为「服务在响应」）。
-- **COS SDK 外借包防御**：`load_cos_sdk()` import 后断言 `qcloud_cos.__file__` 落在 `sys.prefix` 内——
+- **401 ≠ 服务挂（全链路）**：套件 `/api/v1/engines` 预检、`/api/v1/analyze` 提交、任务轮询、result/proofpack 取件，
+  任一 401/403 → 立即 `AUTH-DENIED` exit 8（场景记 `ABORTED (rc=8)`，summary/manifest/tar 仍写出）；取数器 A 路同上，
+  且 401 不被缺 COS 的 `BLOCKED` 掩盖；UI 腿任一 `/api/v1/*` 401/403 → `AUTH-DENIED`(8)，judge 侧记 `NOT-OBTAINED`。
+  （2027-01-01 Ying 指令；`wait_up` 仍把 200/401 都视为「服务在响应」，预检才做鉴权判定。）
+- **5xx 是缺陷不是阻塞**：套件取件与取数器 A 路把 HTTP 5xx 记 `FAIL`（服务端缺陷），传输不可达才记 `BLOCKED`。
+- **COS 契约（套件真实产物 = 单个 tarball）**：套件上行 `$COS_PREFIX/suite_<run>_<head>_<ts>.tar.gz`，
+  结果写 `cos_upload.txt`；取数器 `--cos-archive` / `--cos-bundle-key` / `--cos-url` 的 `.tar.gz` 条目按 bundle 解包
+  （只解 manifest 命中条目，拒绝 `..`/绝对路径），逐名对象需自建父目录；空获取或部分获取一律 `NOT-OBTAINED`，不报 PASS。
+- **COS SDK 外借包防御**：`load_cos_sdk()` import 后断言 `qcloud_cos.__file__` 落在 `sys.prefix` 内（`commonpath`）——
   全局 `PYTHONPATH` 借来的同名包视为不可用，走降级链（env_audit.py 同口径）。
 - **归一化锚**：proofpack `report.json` 剔除 `generated_at|processed_at|task_id|kie_*_ms` 后
   `json.dumps(indent=2, sort_keys=True)` 的 sha256 前 16 位 = `e7bb861a7c64e53b`（本机已复现于
   `TEMP/p1` off 双跑，provenance 在 spec `normalization` 节）。
-- 判据预写死；缺件如实 `NOT-OBTAINED`/`B-NOT-OBTAINED`，不自愈、不硬凑。
+- 判据预写死；缺件/不可读如实 `NOT-OBTAINED`/`B-NOT-OBTAINED`，不自愈、不硬凑。
 
 ### 产物契约
 
-- 场景目录（套件落盘）：`<OUT>/<run_id>/<HEAD>/<scenario>/fixture<j>_run<r>/{result.json,proofpack.zip,analyze_submit.json}`，
-  外加 `server.log` / `readings.json` / `plan.tsv` / `manifest.json` / `summary.txt` / tar.gz。
-- `manifest.json`：`{head, expected_head, scope_guard, files:[{name,size,sha256}]}`（取数器对账输入）。
+- 场景目录（套件落盘，默认 `OUT=<repo>/test_data/local/scenario_suite/<run_id>`）：
+  `<OUT>/<scenario>/fixture<j>_run<r>/{result.json,proofpack.zip,analyze_submit.json,task_status.json}`，
+  外加 `server.log` / `readings.json` / `env.set` / `skip_note.txt`（disabled 场景）/ `DELEGATED`（UI 委托时）；
+  顶层 `plan.tsv` / `summary.txt` / `manifest.json` / `suite_*.tar.gz` / `cos_upload.txt`（仅 `COS_UPLOAD=1`）。
+  取件失败时错误体保留为 `result.json.tmp` / `proofpack.zip.tmp`（不落正件）。
+- `manifest.json`：`{head, expected_head, scope_guard, files:[{name,size,sha256}]}`——**在 summary.txt 之后生成**（含 summary），
+  不含 `manifest.json` 自身、`.server.pid` 与 `*.tar.gz`；`cos_upload.txt` 在 tar 之后写出，不入 manifest。
+- `summary.txt`：逐场景判定行按计划顺序**完整**列出（含 `SKIPPED-T0` / `NOT-RUN (dry run)` / `NOT-RUN (stopped earlier)` /
+  `ABORTED (rc=N)`）+ 全量脏快照 + plan。
 - `readings.json`（judge 片段）：`{run_id, pinned_commit, scope_guard, scenario, head, expected_head,
-  strict_head, cases:[{id,expected,actual,verdict}], notes, verdict}`。
-- 取数器：`fetch_readings.json` + A 路落盘件（`health.json`/`engines.json`/`result.json`/`proofpack.zip`）。
+  strict_head, cases:[{id,expected,actual,verdict}], notes, verdict}`（disabled 场景同 schema，`verdict=SKIPPED-T0`）。
+- 取数器：`fetch_readings.json` + A 路落盘件（`health.json`/`engines.json`/`result.json`/`proofpack.zip`，平铺命名；
+  A 路是独立活样本，不参与 manifest 对账，仅列 `R-extras` 备注）。
 
 ### 首轮执行顺序（W7，Ying 触发）
 

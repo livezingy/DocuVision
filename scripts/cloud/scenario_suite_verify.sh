@@ -128,7 +128,10 @@ if [ "$SELF_TEST" = "1" ]; then
     "rm -f backend/app/stale.pyc && echo stale > packages/stale.tmp"
   assert_guard "dirt outside guard paths does not block -> rc 0" 0 \
     "rm -f packages/stale.tmp && echo y >> docs/note.md && echo z > TEMP_junk.txt"
-  # spec parse: S2 disabled scenario present; null-path fixture handled
+  # spec parse: S2 disabled scenario present; rotated fixture SUPPLIED (49de1eb
+  # supplied sample-invoice-rot180.png so the fail-closed gate is exercisable; the
+  # earlier "path is None" assertion went stale -- red from 49de1eb to e5381c9).
+  # Null-path handling is covered by the nested DRY spec below.
   total=$((total + 1))
   if "$PY" - "$SPEC" <<'PYEOF'
 import json, sys
@@ -138,7 +141,8 @@ assert "S2-golden-ratchet" in names and "S3-ui-default-off" in names
 s2 = next(s for s in spec["scenarios"] if s["name"] == "S2-golden-ratchet")
 assert s2.get("enabled") is False and s2.get("skip_reason")
 s1 = next(s for s in spec["scenarios"] if s["name"] == "S1-flag-on-fixtures")
-assert any(f.get("path") is None for f in s1["fixtures"])   # rotated: NOT-OBTAINED by design
+rot = [f for f in s1["fixtures"] if f.get("fixture_class") == "rotated"]
+assert rot and rot[0].get("path")   # rotated gate exercisable (fixture supplied 2027-01-01)
 assert spec["scope_guard"]["paths"] == ["backend", "packages"]
 PYEOF
   then ok=$((ok + 1)); else echo "[suite][SELFTEST-FAIL] spec parse" >&2; fi
@@ -153,7 +157,8 @@ PYEOF
   cat > "$TMP/spec.json" <<SPECEOF
 {"pinned_head": "$pin", "scope_guard": {"paths": ["backend", "packages"]},
  "scenarios": [
-   {"name": "S0", "kind": "analyze", "enabled": true, "runs": 2, "fixtures": []},
+   {"name": "S0", "kind": "analyze", "enabled": true, "runs": 2,
+    "fixtures": [{"path": null, "document_type": "invoice", "fixture_class": "rotated"}]},
    {"name": "S2-off", "kind": "pytest", "enabled": false, "skip_reason": "SKIPPED-T0 smoke"}]}
 SPECEOF
   if VENV_DIR= REPO_DIR="$TMP/repo" SPEC="$TMP/spec.json" OUT_DIR="$TMP/dry" RUN_ID=selftest_dry \
@@ -162,8 +167,10 @@ SPECEOF
 import sys
 raw = open(sys.argv[1], "rb").read()
 assert b"\r" not in raw, "CR found in plan.tsv"
-rows = [ln.split("\t") for ln in raw.decode("utf-8").splitlines() if ln.startswith("SC\t")]
-assert any(r[1] == "S0" and r[4] == "2" for r in rows), "runs column missing"
+rows = [ln.split("\t") for ln in raw.decode("utf-8").splitlines()]
+sc = [r for r in rows if r[0] == "SC"]
+assert any(r[1] == "S0" and r[4] == "2" for r in sc), "runs column missing"
+assert any(r[:3] == ["FX", "S0", "1"] and r[3] == "-" for r in rows), "null-path fixture must map to '-'"
 summ = open(sys.argv[2], encoding="utf-8").read()
 assert "S0=NOT-RUN (dry run)" in summ, "S0 verdict line missing"
 assert "S2-off=SKIPPED-T0" in summ, "disabled scenario verdict line missing"

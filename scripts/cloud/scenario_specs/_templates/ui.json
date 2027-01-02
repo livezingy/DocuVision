@@ -1,0 +1,25 @@
+{
+  "_guide": {
+    "what": "TEMPLATE ui scenario -- the T4 UI leg (cloud_ui_verify.mjs, Playwright chromium) against the in-cloud backend: load /frontend/index.html, inject the key via localStorage, upload a fixture, click Run Analysis, wait up to 240s, assert the frozen G5 set; writes ui_g5_readings.json + ui_default_off.png (+ ui_stdout.txt with the WAIT_NOTE line).",
+    "how_to_use": "Needs RUN_UI=1 on the host (node + frontend/node_modules playwright; `cloud_host_bootstrap.sh` installs chromium user-scope). With RUN_UI=0 the suite writes DELEGATED and the judge records SKIPPED-T0 -- never a faked PASS.",
+    "fields": {
+      "name": "unique scenario name",
+      "kind": "ui",
+      "est_seconds": "operator estimate (kind default 180s = page load + cold KIE wait + screenshot); raise for a cold model",
+      "expect": "frozen expectation label; only 'default-off' is implemented",
+      "script": "scripts/cloud/cloud_ui_verify.mjs (relative to repo root)",
+      "expected[].type": "ui_default_off -- PASS iff every assertion in ui_g5_readings.json is true; AUTH-DENIED / BLOCKED -> NOT-OBTAINED",
+      "assertions": "resultsRendered, zeroVerificationChips/Sections/Words, zeroConsoleErrors, zeroFailedRequests (app-own = same-origin or /api/v1/*), apiAll200, apiRequiredCallsPresent {health, document/profile, analyze, tasks/{id}/result}; api_call_count / third_party_* are observations, not assertions",
+      "expected[].source": "PROVENANCE of the calibration (design v4 section 6.3, smoke 5.1-6, Ying 2027-01-02)"
+    }
+  },
+  "name": "S3-ui-template",
+  "kind": "ui",
+  "enabled": true,
+  "est_seconds": 180,
+  "expect": "default-off",
+  "script": "scripts/cloud/cloud_ui_verify.mjs",
+  "expected": [
+    {"id": "G5-zero-verification-rendering", "type": "ui_default_off", "source": "frozen G5 set calibrated 2027-01-02 (design v4 6.3): all /api/v1/* 200 AND required call set superset; third-party font resources route+fulfilled by the harness (product-side: system font stack since 2027-01-02, option C)"}
+  ]
+}

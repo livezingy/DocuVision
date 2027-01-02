@@ -38,6 +38,7 @@
       "kind": "analyze",
       "enabled": true,
       "runs": 2,
+      "est_seconds": 155,
       "env_unset": ["KIE_VERIFICATION_ENABLED", "DOCUVISION_KIE_VERIFICATION_ENABLED", "EVIDENCE_TEXT_FIRST"],
       "env_set": {},
       "fixtures": [
@@ -55,6 +56,7 @@
       "kind": "analyze",
       "enabled": true,
       "runs": 1,
+      "est_seconds": 205,
       "env_unset": ["KIE_VERIFICATION_ENABLED", "DOCUVISION_KIE_VERIFICATION_ENABLED"],
       "env_set": {"KIE_VERIFICATION_ENABLED": "1"},
       "fixtures": [
@@ -87,10 +89,11 @@
       "name": "S3-ui-default-off",
       "kind": "ui",
       "enabled": true,
+      "est_seconds": 180,
       "expect": "default-off",
       "script": "scripts/cloud/cloud_ui_verify.mjs",
       "expected": [
-        {"id": "G5-zero-verification-rendering", "type": "ui_default_off", "source": "handoff section 12.1 G5 (frozen 2026-12-31): .verification-chip[data-verdict]=0, verification section=0, verification word count=0, console 0 error, network 0 failed. Calibrated 2027-01-02 per Ying decision (design doc v4 §13 legacy #1/#2, smoke record 5.1-6): the frozen 'exactly 7 /api/v1/* calls all 200' was a one-off count (health polling varies with latency; smoke retry showed 9 calls all 200 yet FAIL) -> calibrated to: all /api/v1/* responses 200 AND required call set superset of {health, document/profile, analyze, tasks/{id}/result}, count kept as observation; third-party render-blocking resources (fonts.googleapis.com/fonts.gstatic.com) are route+fulfilled in-script and excluded from the network/console assertions (test-side fix; product-side font decision is legacy #1, separate)"}
+        {"id": "G5-zero-verification-rendering", "type": "ui_default_off", "source": "handoff section 12.1 G5 (frozen 2026-12-31): .verification-chip[data-verdict]=0, verification section=0, verification word count=0, console 0 error, network 0 failed. Calibrated 2027-01-02 per Ying decision (design doc v4 §13 legacy #1/#2, smoke record 5.1-6): the frozen 'exactly 7 /api/v1/* calls all 200' was a one-off count (health polling varies with latency; smoke retry showed 9 calls all 200 yet FAIL) -> calibrated to: all /api/v1/* responses 200 AND required call set superset of {health, document/profile, analyze, tasks/{id}/result}, count kept as observation; third-party render-blocking resources (fonts.googleapis.com/fonts.gstatic.com) are route+fulfilled in-script and excluded from the network/console assertions (test-side D); product side decided the same day (Ying 2027-01-02, option C): Google Fonts link removed from frontend/index.html in favour of the system font stack, so readings.third_party_route_fulfilled is expected 0 (non-zero = a third-party font request crept back in)"}
       ]
     }
   ]

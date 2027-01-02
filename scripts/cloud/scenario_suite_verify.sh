@@ -13,10 +13,12 @@
 #
 # Usage (Cloud Studio GPU / Linux, from scripts/cloud/):
 #   bash scenario_suite_verify.sh                       # pinned via spec
-#   EXPECTED_HEAD=f94a387 bash scenario_suite_verify.sh # override pin
+#   EXPECTED_HEAD=0b2f3e6 bash scenario_suite_verify.sh # override pin
 #   RUN_UI=1 bash scenario_suite_verify.sh              # run the UI leg here too
 #   bash scenario_suite_verify.sh --self-test           # local mock self-test
-#   SCENARIO_DRY=1 bash scenario_suite_verify.sh        # print plan, execute nothing
+#   SCENARIO_DRY=1 bash scenario_suite_verify.sh        # print plan + estimate, execute nothing
+#   SUITE_FAIL_FAST=0 bash scenario_suite_verify.sh     # optional: keep going after a FAIL
+#                                                        # (default 1 = stop at the first FAIL)
 #
 # Exit codes: 0 PASS/SKIPPED, 1 FAIL or ABORTED (setup/transport), 7 BLOCKED
 # (artifacts missing -> NOT-OBTAINED, never faked), 8 AUTH-DENIED (401/403 on
@@ -32,12 +34,28 @@
 # --porcelain -- backend packages must both be empty (untracked leftovers do
 # not show in diff). Full dirty list is recorded in summary/manifest anyway.
 #
-# Key handling: X-API-Key header only, never ?key=. Key from API_KEY or
-# DOCUVISION_TRIAL_API_KEY; never logged, never written to files.
+# Key handling (design v4 section 3.4 O3, smoke S7: the public gateway forwards
+# to the loopback port, so the key is the ONLY guard): an explicit API_KEY /
+# DOCUVISION_TRIAL_API_KEY is honoured; otherwise an EPHEMERAL key (48 hex) is
+# generated per round, injected into the server process and the UI leg through
+# their environment only, never logged, never written, gone with the processes.
+# summary.txt records api_key_set=ephemeral|provided|none (never the value).
+# X-API-Key header only, never ?key=.
+#
+# Round ergonomics (design v4 section 4): the container cannot power off, so
+# the plan phase prints an ESTIMATE banner for the platform auto-shutdown timer
+# (cloud_estimate.py -> estimate.json); per-scenario elapsed_seconds go into
+# summary.txt so the next estimate can tighten from history. After the judge
+# loop cloud_triage.py extracts the failure scene (triage.md/.json inside the
+# bundle). The EXIT trap writes OUT_DIR/SUITE_DONE LAST, after tar + upload:
+# present => the round reached its end; missing => the round was cut off.
+#
 # Artifacts: <OUT>/<scenario>/fixture<j>_run<r>/{result.json,proofpack.zip,
-# analyze_submit.json} + plan.tsv + summary.txt + manifest.json (lists
-# summary.txt) + suite_*.tar.gz + cos_upload.txt (post-upload outcome).
-# Never powers off the machine (10-min heartbeat is the operator's concern).
+# analyze_submit.json} + plan.tsv + summary.txt + estimate.json + triage.md/.json
+# + manifest.json (lists summary.txt) + suite_*.tar.gz + upload_verify.json /
+# cos_upload.txt (COS_UPLOAD=1: tarball + up to COS_MAX_SCREENSHOTS png, via
+# cos_put_verify.py = SDK ETag-vs-MD5 or coscmd fallback) + SUITE_DONE (post-exit).
+# Never powers off the machine (the platform auto-shutdown timer is the operator's concern).
 # =============================================================================
 set -uo pipefail
 
@@ -55,7 +73,13 @@ SCENARIO_TIMEOUT="${SCENARIO_TIMEOUT:-900}"
 TASK_TIMEOUT="${TASK_TIMEOUT:-1800}"
 RUN_UI="${RUN_UI:-0}"
 COS_UPLOAD="${COS_UPLOAD:-0}"
+COS_PREFIX="${COS_PREFIX:-}"
+COS_MAX_SCREENSHOTS="${COS_MAX_SCREENSHOTS:-3}"
 SCENARIO_DRY="${SCENARIO_DRY:-0}"
+SUITE_FAIL_FAST="${SUITE_FAIL_FAST:-1}"
+SUITE_TRIAGE="${SUITE_TRIAGE:-1}"
+EST_HISTORY="${EST_HISTORY:-}"
+EST_TAR_MB="${EST_TAR_MB:-3}"
 GUARD_PATHS="backend packages"
 START_CMD="${START_CMD:-}"
 
@@ -71,6 +95,13 @@ if command -v cygpath >/dev/null 2>&1; then
   SCRIPT_DIR="$(cygpath -m "$SCRIPT_DIR")"
   SPEC="$(cygpath -m "$SPEC")"
 fi
+
+# 48 hex chars (24 bytes). openssl first (design wording), python secrets as the
+# fallback because PY is always resolved; shared with --self-test.
+gen_ephemeral_key() {
+  if command -v openssl >/dev/null 2>&1; then openssl rand -hex 24
+  else "$PY" -c "import secrets; print(secrets.token_hex(24))"; fi
+}
 
 # ---- scope_guard (shared with --self-test) ----------------------------------
 # Returns 0 = clean. Guards tracked diffs AND untracked leftovers under the
@@ -96,7 +127,7 @@ SELF_TEST=0
 for arg in "$@"; do
   case "$arg" in
     --self-test) SELF_TEST=1 ;;
-    -h|--help) sed -n '2,42p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,/^set -uo pipefail/p' "$0" | head -n -1; exit 0 ;;
     *) die "unknown arg: $arg" ;;
   esac
 done
@@ -146,9 +177,39 @@ assert rot and rot[0].get("path")   # rotated gate exercisable (fixture supplied
 assert spec["scope_guard"]["paths"] == ["backend", "packages"]
 PYEOF
   then ok=$((ok + 1)); else echo "[suite][SELFTEST-FAIL] spec parse" >&2; fi
+  # ephemeral key (design v4 O3): 48 hex, fresh per call
+  total=$((total + 1))
+  k1="$(gen_ephemeral_key)"; k2="$(gen_ephemeral_key)"
+  if [[ "$k1" =~ ^[0-9a-f]{48}$ && "$k2" =~ ^[0-9a-f]{48}$ && "$k1" != "$k2" ]]; then
+    ok=$((ok + 1))
+  else
+    echo "[suite][SELFTEST-FAIL] ephemeral key shape/entropy" >&2
+  fi
+  # spec templates (design v4 7.2): four files, every one parses, carries _guide,
+  # and every enabled scenario carries est_seconds (section 6.2 rule 6)
+  total=$((total + 1))
+  if "$PY" - "$SCRIPT_DIR/scenario_specs/_templates" <<'PYEOF'
+import json, os, sys
+d = sys.argv[1]
+names = sorted(n for n in os.listdir(d) if n.endswith(".json"))
+assert names == ["analyze.json", "pytest.json", "suite.json", "ui.json"], names
+kinds = set()
+for n in names:
+    spec = json.load(open(os.path.join(d, n), encoding="utf-8"))
+    assert "_guide" in spec, n
+    scs = spec["scenarios"] if "scenarios" in spec else [spec]
+    for sc in scs:
+        kinds.add(sc["kind"])
+        assert sc.get("name") and sc.get("kind") in ("analyze", "ui", "pytest"), (n, sc)
+        if sc.get("enabled", True):
+            assert isinstance(sc.get("est_seconds"), int) and sc["est_seconds"] > 0, (n, sc["name"])
+assert kinds == {"analyze", "ui", "pytest"}, kinds
+PYEOF
+  then ok=$((ok + 1)); else echo "[suite][SELFTEST-FAIL] spec templates" >&2; fi
   # nested DRY run against a temp repo: plan.tsv must be LF-only (a CR on the
   # last column broke `runs`) and summary.txt must carry a verdict line for
-  # EVERY scenario (disabled one included)
+  # EVERY scenario (disabled one included); the DRY path must also write the
+  # SUITE_DONE sentinel (exit=0) and estimate.json + the ESTIMATE banner
   total=$((total + 1))
   mkdir -p "$TMP/repo/backend/app"
   echo x > "$TMP/repo/backend/app/main.py"
@@ -162,9 +223,10 @@ PYEOF
    {"name": "S2-off", "kind": "pytest", "enabled": false, "skip_reason": "SKIPPED-T0 smoke"}]}
 SPECEOF
   if VENV_DIR= REPO_DIR="$TMP/repo" SPEC="$TMP/spec.json" OUT_DIR="$TMP/dry" RUN_ID=selftest_dry \
-      SCENARIO_DRY=1 bash "$0" >"$TMP/dry.log" 2>&1; then
-    if "$PY" - "$TMP/dry/plan.tsv" "$TMP/dry/summary.txt" <<'PYEOF'
-import sys
+      API_KEY= DOCUVISION_TRIAL_API_KEY= SCENARIO_DRY=1 bash "$0" >"$TMP/dry.log" 2>&1; then
+    if "$PY" - "$TMP/dry/plan.tsv" "$TMP/dry/summary.txt" "$TMP/dry/SUITE_DONE" \
+              "$TMP/dry/estimate.json" "$TMP/dry.log" <<'PYEOF'
+import json, sys
 raw = open(sys.argv[1], "rb").read()
 assert b"\r" not in raw, "CR found in plan.tsv"
 rows = [ln.split("\t") for ln in raw.decode("utf-8").splitlines()]
@@ -174,6 +236,16 @@ assert any(r[:3] == ["FX", "S0", "1"] and r[3] == "-" for r in rows), "null-path
 summ = open(sys.argv[2], encoding="utf-8").read()
 assert "S0=NOT-RUN (dry run)" in summ, "S0 verdict line missing"
 assert "S2-off=SKIPPED-T0" in summ, "disabled scenario verdict line missing"
+assert "api_key_set=none (dry run)" in summ and "fail_fast=1" in summ, "summary must record key source + fail_fast"
+done = open(sys.argv[3], encoding="utf-8").read()
+assert "run_id=selftest_dry" in done and "exit=0" in done and "tarball=none" in done, "SUITE_DONE shape"
+est = json.load(open(sys.argv[4], encoding="utf-8"))
+by = {s["name"]: s for s in est["scenarios"]}
+assert by["S0"]["est_seconds"] == 60, "null-path analyze -> startup only (60s)"
+assert by["S2-off"]["est_seconds"] == 0 and by["S2-off"]["source"] == "disabled"
+assert est["recommended_timer_minutes"] % 5 == 0 and est["recommended_timer_minutes"] >= 15, "timer rounding"
+assert "ESTIMATE:" in open(sys.argv[5], encoding="utf-8", errors="replace").read(), "banner not printed"
+assert "api_key=none (dry run)" in open(sys.argv[5], encoding="utf-8", errors="replace").read(), "key source log line"
 PYEOF
     then ok=$((ok + 1)); else echo "[suite][SELFTEST-FAIL] plan/summary contract" >&2; fi
   else
@@ -225,6 +297,13 @@ GUARD_READING="$(scope_guard_check "$EXPECTED_HEAD")" || {
 log "HEAD=$HEAD_NOW EXPECTED_HEAD=$EXPECTED_HEAD STRICT_HEAD=$STRICT_HEAD $GUARD_READING"
 FULL_DIRTY="$(git status --porcelain)"
 [ -n "$FULL_DIRTY" ] && log "full dirty snapshot recorded ($(printf '%s\n' "$FULL_DIRTY" | wc -l) entries; non-guard dirt is non-fatal)"
+# ---- 1b) API key: ephemeral by default (design v4 section 3.4 O3) -----------------
+# Explicit API_KEY / DOCUVISION_TRIAL_API_KEY wins; otherwise a fresh key per
+# round. Only the SOURCE is ever recorded (summary api_key_set=..., log line).
+if [ -n "$API_KEY" ]; then API_KEY_SOURCE="provided"
+elif [ "$SCENARIO_DRY" = "1" ]; then API_KEY_SOURCE="none (dry run)"
+else API_KEY="$(gen_ephemeral_key)"; API_KEY_SOURCE="ephemeral"; fi
+log "api_key=$API_KEY_SOURCE"
 BASE_URL="http://127.0.0.1:$PORT"
 AUTH_ARGS=()
 [ -n "$API_KEY" ] && AUTH_ARGS=(-H "X-API-Key: $API_KEY")
@@ -242,7 +321,13 @@ stop_server() {  # $1="force" also reaps orphan uvicorn processes (before start)
   fi
   return 0
 }
-trap stop_server EXIT
+write_suite_done() {  # $1 = exit code captured by the trap; written LAST (after tar + upload)
+  [ -n "${OUT_DIR:-}" ] && [ -d "$OUT_DIR" ] || return 0
+  printf 'run_id=%s\nexit=%s\nts=%s\ntarball=%s\napi_key=%s\n' \
+    "${RUN_ID:-}" "${1:-1}" "$(date -Iseconds)" "${TARBALL:-none}" "${API_KEY_SOURCE:-unknown}" \
+    > "$OUT_DIR/SUITE_DONE"
+}
+trap 'rc=$?; stop_server; write_suite_done "$rc"' EXIT
 
 wait_up() {
   local code
@@ -261,7 +346,11 @@ start_server() {  # $1=scenario_dir ; returns 0 up / 1 not up (caller records AB
   while IFS=$'\t' read -r k v; do
     [ -n "${k:-}" ] && env_cmd+=("$k=$v")
   done < "$SET_LIST"
-  ( cd "$REPO_DIR/backend" && nohup "${env_cmd[@]}" $START_CMD > "$1/server.log" 2>&1 \
+  # the key reaches the server through its environment (TrialAuthMiddleware reads
+  # DOCUVISION_TRIAL_API_KEY, backend/app/core/config.py), never through argv
+  # where `ps` could show it; the export lives in this subshell only
+  ( export DOCUVISION_TRIAL_API_KEY="$API_KEY"
+    cd "$REPO_DIR/backend" && nohup "${env_cmd[@]}" $START_CMD > "$1/server.log" 2>&1 \
       & echo $! > "$PID_FILE" )
   wait_up || { echo "[suite] server not responding in 240s (tail: $(tail -5 "$1/server.log"))" >&2; return 1; }
 }
@@ -390,10 +479,14 @@ run_ui_scenario() {  # $1=SDIR ; 0 delegated/ran (judge decides) / 8 auth / 1 ab
   # (backend/app/main.py:123-125), so the UI base-url must carry
   # /frontend/index.html (smoke record S6, 2027-01-02: root path -> #fileInput
   # timeout on a 404 JSON page)
+  # node's stdout/stderr is kept in the scene (ui_stdout.txt) so the WAIT_NOTE
+  # line survives for triage; the key travels by env only and the mjs never
+  # logs it. pipefail is on, so PIPESTATUS[0] is the node/timeout status.
   env DOCUVISION_TRIAL_API_KEY="$API_KEY" timeout "$SCENARIO_TIMEOUT" \
     node "$SCRIPT_DIR/cloud_ui_verify.mjs" --base-url "$BASE_URL/frontend/index.html" \
-      --api-key-env DOCUVISION_TRIAL_API_KEY --out-dir "$sdir" --expect default-off
-  rc=$?
+      --api-key-env DOCUVISION_TRIAL_API_KEY --out-dir "$sdir" --expect default-off 2>&1 \
+      | tee "$sdir/ui_stdout.txt"
+  rc=${PIPESTATUS[0]}
   stop_server
   case "$rc" in
     0|1|7|124) return 0 ;;   # judge reads ui_g5_readings.json (124 = killed -> NOT-OBTAINED)
@@ -427,10 +520,25 @@ open(out, "w", encoding="utf-8", newline="\n").write("\n".join(lines) + "\n")
 PYEOF
 [ -s "$PLAN_FILE" ] || die "spec plan generation failed"
 
+# ---- 2b) duration estimate (design v4 section 4.2) --------------------------------
+# spec est_seconds / kind defaults (+ optional history P90 from EST_HISTORY, a
+# previous summary.txt) -> estimate.json + one banner line telling the operator
+# what to set the platform auto-shutdown timer to. Non-fatal on failure.
+ESTIMATE_FILE="$OUT_DIR/estimate.json"
+ESTIMATE_OUT="$("$PY" "$SCRIPT_DIR/cloud_estimate.py" --spec "$SPEC" --out "$ESTIMATE_FILE" \
+    ${EST_HISTORY:+--history "$EST_HISTORY"} --tar-mb "$EST_TAR_MB" --banner 2>&1)"; erc=$?
+if [ "$erc" = "0" ]; then
+  printf '%s\n' "$ESTIMATE_OUT" | grep '^ESTIMATE:' || log "estimate written to $ESTIMATE_FILE (banner line missing)"
+else
+  log "WARN: estimate failed (rc=$erc, non-fatal): $ESTIMATE_OUT"
+fi
+
 # ---- 3) execute scenarios serially ---------------------------------------------
 declare -A SCENARIO_VERDICT=()
+declare -A ELAPSED_BY=()
 SCENARIO_ORDER=()
 SUITE_EXIT=0
+TARBALL=""
 
 while IFS=$'\t' read -r tag name kind enabled runs; do
   [ "$tag" = "SC" ] || continue
@@ -472,6 +580,7 @@ while IFS=$'\t' read -r tag name kind enabled runs; do
     die "unknown scenario kind: $kind"
   fi
   ELAPSED=$((SECONDS - SC_START))
+  ELAPSED_BY["$name"]="$ELAPSED"   # -> summary elapsed_seconds:<name>=<n> (next round's estimate history)
   if [ "$arc" != "0" ]; then
     SCENARIO_VERDICT["$name"]="ABORTED (rc=$arc)"
     log "scenario $name ABORTED (rc=$arc, ${ELAPSED}s); scene kept in $SDIR"
@@ -490,9 +599,13 @@ while IFS=$'\t' read -r tag name kind enabled runs; do
   SCENARIO_VERDICT["$name"]="$(printf '%s' "$JUDGE_OUT" | "$PY" -c "import sys,json;print(json.load(sys.stdin)['verdict'])" 2>/dev/null || echo UNKNOWN)"
   log "scenario $name verdict=${SCENARIO_VERDICT[$name]} (judge exit=$JRC, ${ELAPSED}s)"
   if [ "$JRC" = "1" ]; then
-    log "FAIL-FAST: FAIL verdict, scene kept in $SDIR; no retry, no criteria relaxation"
     SUITE_EXIT=1
-    break
+    if [ "$SUITE_FAIL_FAST" = "0" ]; then
+      log "FAIL recorded (scene kept in $SDIR); SUITE_FAIL_FAST=0 -> continuing (no retry, no criteria relaxation)"
+    else
+      log "FAIL-FAST: FAIL verdict, scene kept in $SDIR; no retry, no criteria relaxation (SUITE_FAIL_FAST=0 keeps going)"
+      break
+    fi
   elif [ "$JRC" = "7" ]; then
     log "BLOCKED (exit 7): missing artifacts recorded as NOT-OBTAINED, not faked; continuing (fail-fast is for FAIL only)"
     if [ "$SUITE_EXIT" = "0" ]; then SUITE_EXIT=7; fi
@@ -503,26 +616,42 @@ while IFS=$'\t' read -r tag name kind enabled runs; do
   fi
 done < "$PLAN_FILE"
 
-# ---- 4) summary + manifest + tar (+ optional COS upload) -------------------------
+# ---- 4) summary + triage + manifest + tar (+ optional COS upload) ---------------
 SUMMARY="$OUT_DIR/summary.txt"
 {
   echo "scenario suite (T2) machine summary"
   echo "run_id=$RUN_ID HEAD=$HEAD_NOW EXPECTED_HEAD=$EXPECTED_HEAD STRICT_HEAD=$STRICT_HEAD $GUARD_READING"
-  echo "date=$(date -Iseconds) api_key_set=$([ -n "$API_KEY" ] && echo yes || echo no)"
+  echo "date=$(date -Iseconds) api_key_set=$API_KEY_SOURCE fail_fast=$SUITE_FAIL_FAST"
+  if [ -s "$ESTIMATE_FILE" ]; then
+    "$PY" -c "import json,sys;e=json.load(open(sys.argv[1],encoding='utf-8'));print('estimate_total_seconds=%d recommended_timer_minutes=%d'%(e['total_seconds'],e['recommended_timer_minutes']))" "$ESTIMATE_FILE"
+  fi
   echo "--- scenario verdicts (plan order) ---"
   for k in "${SCENARIO_ORDER[@]}"; do
     echo "$k=${SCENARIO_VERDICT[$k]:-NOT-RUN (stopped earlier: fail-fast/abort)}"
+  done
+  echo "--- elapsed seconds per scenario (estimate history, design v4 section 4.2) ---"
+  for k in "${SCENARIO_ORDER[@]}"; do
+    [ -n "${ELAPSED_BY[$k]:-}" ] && echo "elapsed_seconds:$k=${ELAPSED_BY[$k]}"
   done
   echo "--- full dirty snapshot (non-fatal, informational) ---"
   printf '%s\n' "$FULL_DIRTY" | sed 's/^/  /'
   echo "--- plan ---"; cat "$PLAN_FILE"
 } > "$SUMMARY"
 if [ "$SCENARIO_DRY" = "1" ]; then
-  log "DRY run complete: plan + summary written, nothing executed"
+  log "DRY run complete: plan + estimate + summary written, nothing executed"
   exit 0
 fi
+# ---- 4b) triage (design v4 section 3.1): judge loop done, tar not yet built, so
+# the extract travels inside the bundle. Best effort: a triage failure is logged
+# and never masks SUITE_DONE / SUITE_EXIT. scope_guard is re-checked LAST inside.
+if [ "$SUITE_TRIAGE" = "1" ]; then
+  TRIAGE_OUT="$("$PY" "$SCRIPT_DIR/cloud_triage.py" --dir "$OUT_DIR" --repo-dir "$REPO_DIR" \
+      --expected-head "$EXPECTED_HEAD" ${TRIAGE_CONTEXT:+--context "$TRIAGE_CONTEXT"} 2>&1)"; trc=$?
+  if [ "$trc" = "0" ]; then log "triage -> $OUT_DIR/triage.md (+triage.json): $TRIAGE_OUT"
+  else log "WARN: triage failed (rc=$trc, non-fatal): $TRIAGE_OUT"; fi
+fi
 MANIFEST="$OUT_DIR/manifest.json"
-# manifest is built AFTER summary.txt so the summary is covered by the sha list
+# manifest is built AFTER summary.txt + triage so both are covered by the sha list
 "$PY" - "$OUT_DIR" "$MANIFEST" "$HEAD_NOW" "$EXPECTED_HEAD" "$GUARD_READING" <<'PYEOF'
 import hashlib, json, os, sys
 root, out, head, expected, guard = sys.argv[1:6]
@@ -552,19 +681,22 @@ rm -rf "$TAR_TMPDIR"
 log "artifacts: $OUT_DIR ($TARBALL)"
 COS_NOTE="$OUT_DIR/cos_upload.txt"
 if [ "$COS_UPLOAD" = "1" ]; then
-  if command -v coscmd >/dev/null 2>&1 && [ -n "${COS_PREFIX:-}" ]; then
-    if coscmd upload "$OUT_DIR/$TARBALL" "$COS_PREFIX/$TARBALL"; then
-      log "COS upload ok: $COS_PREFIX/$TARBALL"
-      printf 'status=ok\nobject=%s/%s\n' "$COS_PREFIX" "$TARBALL" > "$COS_NOTE"
-    else
-      log "COS upload FAILED -> B-NOT-OBTAINED (do not fake)"
-      printf 'status=B-NOT-OBTAINED\nreason=upload failed\n' > "$COS_NOTE"
-    fi
-  else
-    log "coscmd or COS_PREFIX missing -> B-NOT-OBTAINED (recorded, not faked)"
-    printf 'status=B-NOT-OBTAINED\nreason=coscmd or COS_PREFIX missing\n' > "$COS_NOTE"
-  fi
-  log "COS outcome recorded in $COS_NOTE (post-tar, so not inside manifest.json)"
+  # upload set = tarball + up to COS_MAX_SCREENSHOTS png (pointer-first, design
+  # v4 7.1 / 10-B). cos_put_verify.py = SDK PutObject with ETag-vs-MD5, or the
+  # coscmd fallback (unverified-etag), or B-NOT-OBTAINED when neither exists; it
+  # writes upload_verify.json and the legacy cos_upload.txt (status=ok|
+  # unverified-etag|upload-failed|B-NOT-OBTAINED + object= per file + reason=).
+  UPLOAD_FILES=("$OUT_DIR/$TARBALL")
+  while IFS= read -r png; do [ -n "$png" ] && UPLOAD_FILES+=("$png"); done \
+    < <(find "$OUT_DIR" -maxdepth 2 -name '*.png' 2>/dev/null | sort | head -n "$COS_MAX_SCREENSHOTS")
+  "$PY" "$SCRIPT_DIR/cos_put_verify.py" --prefix "$COS_PREFIX" --out "$OUT_DIR/upload_verify.json" \
+      --note "$COS_NOTE" "${UPLOAD_FILES[@]}"; urc=$?
+  case "$urc" in
+    0) log "COS upload done: $COS_NOTE (status=ok means ETag==MD5 on every file; unverified-etag = coscmd fallback)" ;;
+    7) log "COS upload NOT OBTAINED (no SDK, no coscmd, or no COS_PREFIX) -> recorded, not faked; evidence is NOT off the host" ;;
+    *) log "COS upload FAILED (rc=$urc) -> recorded in $COS_NOTE; evidence may NOT be off the host" ;;
+  esac
+  log "COS outcome recorded in $COS_NOTE + upload_verify.json (post-tar, so not inside manifest.json)"
 fi
 log "=== suite done (SUITE_EXIT=$SUITE_EXIT) ==="
 exit "$SUITE_EXIT"

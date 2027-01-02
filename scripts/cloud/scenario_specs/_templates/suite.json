@@ -1,0 +1,99 @@
+{
+  "_guide": {
+    "what": "TEMPLATE full suite spec -- the complete shape scenario_suite_verify.sh + scenario_judge.py consume. Copy this file, rename it (e.g. p0NN.json), replace every <...> placeholder, then freeze: after the first run the criteria are data, not code, and are never edited post hoc without a provenance line.",
+    "how_to_use": "Pin: pinned_head and scope_guard.base_head move together (re-anchor procedure, design v4 section 12.5) with the reason in scope_guard.provenance. Scenario order = execution order (serial, one server start per scenario). Per-scenario est_seconds feed the plan-phase ESTIMATE banner; omit to use the kind defaults.",
+    "top_level": {
+      "spec_version": "bump when the schema (keys the suite/judge read) changes",
+      "purpose": "one line: what this round proves and under which decision",
+      "plan": "local-only plan / handoff document the criteria come from",
+      "pinned_head": "short sha the round is pinned to; scope_guard compares backend+packages against it",
+      "scope_guard": "{base_head, paths, rule, provenance} -- paths are always ['backend','packages']; provenance carries every re-anchor",
+      "normalization": "per artifact: exclude_leaf_keys / exclude_leaf_patterns / dump / sha256_prefix + provenance; list every identity or timing leaf or pair checks flap",
+      "verdict_enums": "closed vocabularies; do not extend without touching scenario_judge.py",
+      "scenarios": "analyze / ui / pytest blocks -- see analyze.json, ui.json, pytest.json for the per-kind field guide"
+    },
+    "checklist": [
+      "AC first: every case maps to an acceptance criterion id (ac); --coverage must report zero orphans (P3)",
+      "before asserting 'key present', ask whether it holds for every fixture class; otherwise use requires_key",
+      "normalization exclusion sets list every identity / timing leaf",
+      "host-specific fixtures: pre-write 'if it still matches after correction => FAIL is the expected signal'",
+      "a new anchor carries hosts (which host(s) reproduced it)",
+      "every scenario carries est_seconds (or knowingly uses the kind default)",
+      "if a machine can check it, do not write prose"
+    ]
+  },
+  "spec_version": "1.0.0",
+  "purpose": "<one line: what this round proves + the decision it belongs to>",
+  "plan": "<local-only plan path (provenance only)>",
+  "pinned_head": "<short sha>",
+  "scope_guard": {
+    "base_head": "<short sha, same as pinned_head>",
+    "paths": ["backend", "packages"],
+    "rule": "git diff --stat <base_head> -- backend packages must be empty AND git status --porcelain -- backend packages must be empty; full dirty list is recorded into summary/manifest regardless",
+    "provenance": "<initial anchor source; append one line per re-anchor: old -> new, date, decision owner, reason, expected effect on existing anchors>"
+  },
+  "normalization": {
+    "report": {
+      "applies_to": "proofpack:report.json",
+      "exclude_leaf_keys": ["processed_at", "generated_at", "task_id"],
+      "exclude_leaf_patterns": ["kie_[a-z]+(_[a-z]+)*_ms"],
+      "dump": {"indent": 2, "sort_keys": true, "ensure_ascii": false},
+      "sha256_prefix": 16,
+      "provenance": "<handoff section / plan section where the exclusion set and the anchor come from; reproduction command>"
+    },
+    "result": {
+      "applies_to": "result.json",
+      "exclude_leaf_keys": ["file_path", "image_url", "processed_at"],
+      "exclude_leaf_patterns": ["kie_[a-z]+(_[a-z]+)*_ms", "processing_time_ms"],
+      "dump": {"indent": 2, "sort_keys": true, "ensure_ascii": false},
+      "sha256_prefix": 16,
+      "provenance": "pair equality only (no absolute pin): identity / timing leaves differ per run by design"
+    }
+  },
+  "verdict_enums": {
+    "case": ["PASS", "FAIL", "NOT-OBTAINED", "SKIPPED-T0"],
+    "scenario": ["PASS", "FAIL", "BLOCKED"],
+    "suite_exit": {"PASS": 0, "FAIL": 1, "BLOCKED": 7}
+  },
+  "scenarios": [
+    {
+      "name": "S0-default-off-double-run",
+      "kind": "analyze",
+      "enabled": true,
+      "runs": 2,
+      "est_seconds": 155,
+      "env_unset": ["KIE_VERIFICATION_ENABLED", "DOCUVISION_KIE_VERIFICATION_ENABLED", "EVIDENCE_TEXT_FIRST"],
+      "env_set": {},
+      "fixtures": [
+        {"path": "test_data/testfiles/<dir>/<fixture>.pdf", "document_type": "<type>", "fixture_class": "born-digital"}
+      ],
+      "expected": [
+        {"id": "G1-pair-normalized-sha-report", "type": "pair_normalized_sha", "artifact": "report", "expect_sha256": "<16-hex>", "source": "<provenance>"},
+        {"id": "G1-verification-key-absent", "type": "key_absent", "artifact": "result", "path": "verification", "source": "<provenance>"},
+        {"id": "G7-result-pair-equal", "type": "pair_normalized_sha", "artifact": "result", "source": "pair equality after the exclusion set"}
+      ]
+    },
+    {
+      "name": "S2-golden-ratchet",
+      "kind": "pytest",
+      "enabled": false,
+      "skip_reason": "SKIPPED-T0: golden pytest segment belongs to the T0 local tier",
+      "est_seconds": 120,
+      "cmd": "python -m pytest tests/<path>/test_golden_baseline.py -q",
+      "expected": [
+        {"id": "G4-golden-rc0", "type": "pytest_rc0", "source": "<provenance>"}
+      ]
+    },
+    {
+      "name": "S3-ui-default-off",
+      "kind": "ui",
+      "enabled": true,
+      "est_seconds": 180,
+      "expect": "default-off",
+      "script": "scripts/cloud/cloud_ui_verify.mjs",
+      "expected": [
+        {"id": "G5-zero-verification-rendering", "type": "ui_default_off", "source": "frozen G5 set, calibrated 2027-01-02 (design v4 6.3)"}
+      ]
+    }
+  ]
+}

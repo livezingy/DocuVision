@@ -1,0 +1,24 @@
+{
+  "_guide": {
+    "what": "TEMPLATE pytest scenario -- runs a frozen pytest selection inside backend/ under `timeout SCENARIO_TIMEOUT` with the verification flag unset; judge reads pytest_rc.txt (rc == 0) and keeps the tail as evidence.",
+    "how_to_use": "For the T2 cloud suite this is usually ENABLED: false (golden baselines belong to the T0 local tier -> SKIPPED-T0 is recorded honestly). Enable it only when a cloud-only dependency (GPU / live server) is under test.",
+    "fields": {
+      "name": "unique scenario name",
+      "kind": "pytest",
+      "enabled": "false + skip_reason -> SKIPPED-T0 recorded in summary.txt (no faked PASS)",
+      "est_seconds": "operator estimate; kind default is a flat 120s (the collection-based 0.5s/case rule is deferred until a pytest scenario actually runs in the suite)",
+      "cmd": "the pytest command, executed from <repo>/backend (python -m pytest ... -q)",
+      "expected[].type": "pytest_rc0 -- PASS iff pytest_rc.txt == 0; any FAIL inside the tests is a criteria FAIL (no retry, no relaxation)",
+      "expected[].source": "where the asserted counts / baselines come from"
+    }
+  },
+  "name": "S2-pytest-template",
+  "kind": "pytest",
+  "enabled": false,
+  "skip_reason": "SKIPPED-T0: golden baselines run in the T0 local tier; the cloud suite records the skip, never fakes a PASS",
+  "est_seconds": 120,
+  "cmd": "python -m pytest tests/<path>/test_golden_baseline.py -q",
+  "expected": [
+    {"id": "G4-pytest-rc0", "type": "pytest_rc0", "source": "<plan section>: N tests asserted inside the tests themselves; counts live in the tests, not here"}
+  ]
+}

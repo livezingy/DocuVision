@@ -1,0 +1,35 @@
+{
+  "_guide": {
+    "what": "TEMPLATE analyze scenario -- one server start, N fixtures x R runs through POST /api/v1/analyze + task poll + result/proofpack fetch; judge = scenario_judge.py with the frozen `expected` checks.",
+    "how_to_use": "Copy into a spec's scenarios[] (or copy suite.json and replace the scenario block). Delete _guide before freezing if you want a minimal spec; the suite and the judge ignore unknown keys, so leaving it is harmless.",
+    "fields": {
+      "name": "unique; becomes the OUT_DIR subdirectory and the summary.txt verdict key",
+      "kind": "analyze",
+      "enabled": "false -> SKIPPED-T0 recorded, never a faked PASS; give skip_reason",
+      "runs": "repetitions per fixture (pair checks need >= 2)",
+      "est_seconds": "operator estimate for the auto-shutdown timer banner; omit to use the kind default (60s startup + 70s first cold run + 25s per further run)",
+      "env_unset": "variables removed from the server process (env -u) so the run does not depend on the shell",
+      "env_set": "variables forced on the server process (tab-safe values only)",
+      "fixtures[].path": "repo-relative fixture, or null when not supplied -> that fixture is NOT-OBTAINED by design",
+      "fixtures[].document_type": "analyze document_type (auto / invoice / coi ...)",
+      "fixtures[].fixture_class": "born-digital | scanned | rotated | unclassified -- binds checks via fixture_class",
+      "expected[].type": "pair_normalized_sha | key_absent | key_present | count_zero | field_source_membership | verdict_absent | field_source_any | observation",
+      "expected[].source": "PROVENANCE: where the criterion comes from + every calibration with date and decision owner. Never edit a frozen criterion without a new source line."
+    }
+  },
+  "name": "S0-analyze-template",
+  "kind": "analyze",
+  "enabled": true,
+  "runs": 2,
+  "est_seconds": 155,
+  "env_unset": ["KIE_VERIFICATION_ENABLED", "DOCUVISION_KIE_VERIFICATION_ENABLED", "EVIDENCE_TEXT_FIRST"],
+  "env_set": {},
+  "fixtures": [
+    {"path": "test_data/testfiles/<dir>/<fixture>.pdf", "document_type": "<type|auto>", "fixture_class": "born-digital"}
+  ],
+  "expected": [
+    {"id": "G1-pair-normalized-sha-report", "type": "pair_normalized_sha", "artifact": "report", "expect_sha256": "<16-hex-prefix or omit for pair-only>", "source": "<handoff / plan section> + calibrated YYYY-MM-DD per <decision owner>"},
+    {"id": "G1-key-absent", "type": "key_absent", "artifact": "result", "path": "<dotted.path>", "source": "<why the key must be absent (code reference)>"},
+    {"id": "G7-result-pair-equal", "type": "pair_normalized_sha", "artifact": "result", "source": "pair equality only; identity/timing leaves excluded by the spec-level normalization block"}
+  ]
+}

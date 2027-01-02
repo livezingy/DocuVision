@@ -24,6 +24,16 @@ hash or size mismatch -> FAIL, unsafe or extra names -> reported. Path A files
 are an independent live sample (flat names, fresh task) and are intentionally
 NOT part of manifest reconciliation.
 
+Pointer-first (design v4 section 7.1 / 10-B, 2027-01-02): ``--pointer-only`` narrows
+Path B AND reconciliation to the pointer set (manifest / summary / plan / readings /
+env.set / triage / upload_verify / shutdown / estimate / SUITE_DONE / ui readings /
+pytest rc / markers + up to 3 png, ui_*.png first), so the default fetch is <1MB;
+the full bundle stays available on demand without the flag. ``--api-base`` becomes
+optional when an archive/dir is given (the A path is a live sample, not needed to
+reconcile a bundle). ``--tarball-sha256 <hex>`` pins the expected sha256 of the suite
+tarball (producer side): mismatch -> FAIL before any extraction; the observed tarball
+sha256 + size are always recorded in notes.
+
 Exit codes: PASS=0 FAIL=1 BLOCKED=7 AUTH-DENIED=8. Precedence:
 FAIL > AUTH-DENIED > BLOCKED/NOT-OBTAINED > PASS. Readings: fetch_readings.json.
 
@@ -47,6 +57,20 @@ except ImportError:  # pragma: no cover - requests is expected on this machine
 
 EXIT = {"PASS": 0, "FAIL": 1, "BLOCKED": 7, "AUTH-DENIED": 8}
 KEY_ENV_DEFAULT = "DOCUVISION_TRIAL_API_KEY"
+POINTER_NAMES = frozenset((
+    "manifest.json", "summary.txt", "plan.tsv", "readings.json", "env.set", "triage.md", "triage.json",
+    "upload_verify.json", "shutdown.json", "estimate.json", "SUITE_DONE", "ui_g5_readings.json",
+    "ui_stdout.txt", "pytest_rc.txt", "skip_note.txt", "DELEGATED", "cos_upload.txt"))
+POINTER_MAX_PNG = 3
+
+
+def pointer_subset(names):
+    """Pointer set (by basename) + at most POINTER_MAX_PNG screenshots. ui_*.png (the ones
+    triage / the evidence index reference) outrank bulk pngs so the cap keeps them."""
+    names = sorted(n for n in names if n)
+    pngs = sorted((n for n in names if n.lower().endswith(".png")),
+                  key=lambda n: (0 if n.rsplit("/", 1)[-1].startswith("ui_") else 1, n))[:POINTER_MAX_PNG]
+    return {n for n in names if n.rsplit("/", 1)[-1] in POINTER_NAMES} | set(pngs)
 
 
 def _case(cid, expected, actual, verdict, note=None):
@@ -100,6 +124,17 @@ def _extract_bundle(tar_path, dest, want):
                 fh.write(src.read())
             got.add(rel)
     return got
+
+
+def _tarball_case(path, expected, notes):
+    """Record tarball sha256/size in notes; with a pinned --tarball-sha256 return a PASS/FAIL case."""
+    sha, size = _sha256(path), os.path.getsize(path)
+    notes.append("tarball_sha256=%s tarball_size=%d" % (sha, size))
+    if not expected:
+        return None
+    ok = sha == expected.strip().lower()
+    return _case("B-tarball-sha256", "sha256 == --tarball-sha256", {"sha256": sha[:16], "size": size},
+                 "PASS" if ok else "FAIL", note="producer-side pin (upload_verify.json sha256_local / cos_upload.txt)")
 
 
 # ---------- path A: API fetch ----------
@@ -193,11 +228,16 @@ def _download_url(url, timeout=120):
     return resp.status_code, resp.content
 
 
-def cos_fetch(manifest, out_dir, cos_url_map=None, archive=None, notes=None, bundle_key=""):
-    """Path B degrade chain, additive. Returns (cases, obtained: set[str])."""
+def cos_fetch(manifest, out_dir, cos_url_map=None, archive=None, notes=None, bundle_key="",
+              want=None, tar_sha=""):
+    """Path B degrade chain, additive. Returns (cases, obtained: set[str]).
+
+    ``want`` narrows the fetch to a name set (pointer-first); default = every manifest name.
+    ``tar_sha`` = pinned sha256 of the suite tarball (checked wherever the tarball lands)."""
     cases, obtained = [], set()
-    want = {n for n in (_safe_rel(f.get("name", ""))
-                        for f in (manifest or {}).get("files", [])) if n}
+    if want is None:
+        want = {n for n in (_safe_rel(f.get("name", ""))
+                            for f in (manifest or {}).get("files", [])) if n}
     sdk, sdk_status = load_cos_sdk()
     if notes is not None:
         notes.append("cos_sdk=%s" % sdk_status)
@@ -211,12 +251,14 @@ def cos_fetch(manifest, out_dir, cos_url_map=None, archive=None, notes=None, bun
         err = ""
         try:
             from qcloud_cos import CosConfig, CosS3Client
-            client = CosS3Client(CosConfig(Region=region, SecretId=secret_id,
-                                           SecretKey=secret_key,
+            client = CosS3Client(CosConfig(Region=region, SecretId=secret_id, SecretKey=secret_key,
                                            Token=os.environ.get("COS_TOKEN", "")))
             if bundle_key:
                 tmp = os.path.join(out_dir, "_bundle.tar.gz")
                 client.get_object(Bucket=bucket, Key=bundle_key.lstrip("/"), FilePath=tmp)
+                tc = _tarball_case(tmp, tar_sha, notes)
+                if tc:
+                    cases.append(tc)
                 obtained |= _extract_bundle(tmp, out_dir, want)
                 os.remove(tmp)
             else:
@@ -267,6 +309,9 @@ def cos_fetch(manifest, out_dir, cos_url_map=None, archive=None, notes=None, bun
                 tmp = os.path.join(out_dir, "_bundle.tar.gz")
                 with open(tmp, "wb") as fh:
                     fh.write(content)
+                tc = _tarball_case(tmp, tar_sha, notes)
+                if tc:
+                    cases.append(tc)
                 obtained |= _extract_bundle(tmp, out_dir, want)
                 os.remove(tmp)
             except Exception as exc:
@@ -282,6 +327,9 @@ def cos_fetch(manifest, out_dir, cos_url_map=None, archive=None, notes=None, bun
             cases.append(_b_case("B-cos-dir", obtained, want, "local dir archive"))
         elif os.path.isfile(archive) and str(archive).lower().endswith((".tar.gz", ".tgz")):
             err = ""
+            tc = _tarball_case(archive, tar_sha, notes)
+            if tc:
+                cases.append(tc)
             try:
                 obtained |= _extract_bundle(archive, out_dir, want)
             except Exception as exc:
@@ -304,10 +352,11 @@ def cos_fetch(manifest, out_dir, cos_url_map=None, archive=None, notes=None, bun
 
 # ---------- reconciliation (step 9) ----------
 
-def reconcile(manifest, out_dir, obtained, cos_dir=None):
+def reconcile(manifest, out_dir, obtained, cos_dir=None, want=None):
     """manifest.json {files:[{name,size,sha256}]} vs B-fetched local files.
     Path A files are an independent live sample and not manifest-shaped, so
-    they land in extras (informational), never in the per-entry reconciliation."""
+    they land in extras (informational), never in the per-entry reconciliation.
+    ``want`` (pointer-first) skips non-pointer entries with one informational case."""
     cases = []
     entries = (manifest or {}).get("files", [])
     if not entries:
@@ -318,6 +367,7 @@ def reconcile(manifest, out_dir, obtained, cos_dir=None):
         for fn in files:
             local_names.add(os.path.relpath(os.path.join(root, fn), out_dir).replace(os.sep, "/"))
     manifest_names = set()
+    skipped = []
     for entry in entries:
         raw = entry.get("name", "")
         name = _safe_rel(raw)
@@ -326,6 +376,9 @@ def reconcile(manifest, out_dir, obtained, cos_dir=None):
                                "unsafe / empty path", "FAIL"))
             continue
         manifest_names.add(name)
+        if want is not None and name not in want:
+            skipped.append(name)
+            continue
         expect_sha, expect_size = entry.get("sha256", ""), entry.get("size")
         local = _local_path(out_dir, name)
         if not os.path.isfile(local) and cos_dir and os.path.isdir(cos_dir):
@@ -351,6 +404,10 @@ def reconcile(manifest, out_dir, obtained, cos_dir=None):
     if extras:
         cases.append(_case("R-extras", "no unexpected local files", extras, "PASS",
                            note="informational only"))
+    if skipped:
+        cases.append(_case("R-pointer-only", "non-pointer manifest entries not requested",
+                           {"skipped": len(skipped), "sample": skipped[:5]}, "PASS",
+                           note="informational only (pointer-first fetch)"))
     return cases
 
 
@@ -374,24 +431,36 @@ def finalize(cases, notes, out_dir):
 
 
 def run(args):
-    if requests is None:
+    pointer_only = bool(getattr(args, "pointer_only", False))
+    tar_sha = getattr(args, "tarball_sha256", "") or ""
+    if requests is None and args.api_base:
         print("requests is required for path A (pip install requests)", file=sys.stderr)
         return EXIT["BLOCKED"]
     os.makedirs(args.out_dir, exist_ok=True)
     api_key = os.environ.get(args.api_key_env, "")
     notes = ["api_key_env=%s set=%s" % (args.api_key_env, bool(api_key)),
              "query_key_used=false (X-API-Key header only, never ?key=)"]
-    cases = fetch_api(args.api_base, api_key, args.task_id, args.out_dir)
+    if args.api_base:
+        cases = fetch_api(args.api_base, api_key, args.task_id, args.out_dir)
+    else:
+        cases = [_case("A-path", "live API sample (--api-base)",
+                       "not requested: bundle reconciliation only", "SKIPPED-T0")]
+        notes.append("api_base=- -> A path skipped (pointer-first / offline reconciliation)")
+    if pointer_only:
+        notes.append("pointer_only=true: non-pointer manifest entries are neither fetched nor reconciled")
+    if tar_sha:
+        notes.append("tarball_sha256_pinned=%s" % tar_sha.strip().lower()[:16])
     manifest = None
     if args.manifest and os.path.isfile(args.manifest):
         with open(args.manifest, encoding="utf-8") as fh:
             manifest = json.load(fh)
     if manifest is not None:
+        names = (_safe_rel(f.get("name", "")) for f in manifest.get("files", []))
+        want = pointer_subset(names) if pointer_only else None
         archive = getattr(args, "cos_archive", "") or args.cos_dir or ""
-        b_cases, obtained = cos_fetch(manifest, args.out_dir, args.cos_url, archive,
-                                      notes, getattr(args, "cos_bundle_key", "") or "")
-        cases += b_cases
-        cases += reconcile(manifest, args.out_dir, obtained, args.cos_dir or None)
+        b_cases, obtained = cos_fetch(manifest, args.out_dir, args.cos_url, archive, notes,
+                                      getattr(args, "cos_bundle_key", "") or "", want=want, tar_sha=tar_sha)
+        cases += b_cases + reconcile(manifest, args.out_dir, obtained, args.cos_dir or None, want=want)
     else:
         notes.append("manifest=%s -> reconciliation skipped (A-path only)" % (args.manifest or "-"))
     return finalize(cases, notes, args.out_dir)
@@ -399,7 +468,7 @@ def run(args):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="dual-path evidence fetch + reconciliation")
-    ap.add_argument("--api-base", help="e.g. https://<host> (same-origin backend)")
+    ap.add_argument("--api-base", help="e.g. https://<host>; optional with --cos-archive/--cos-dir (A path then SKIPPED-T0)")
     ap.add_argument("--api-key-env", default=KEY_ENV_DEFAULT,
                     help="env var carrying the trial key (header only, never ?key=)")
     ap.add_argument("--task-id", default="", help="completed task id for result/proofpack")
@@ -411,13 +480,19 @@ def main(argv=None):
     ap.add_argument("--cos-archive", default="", help="local .tar.gz bundle (suite tarball)")
     ap.add_argument("--cos-bundle-key", default="", help="COS object key of the suite tarball "
                     "(e.g. 'suite_*.tar.gz'); used with the SDK")
+    ap.add_argument("--pointer-only", action="store_true",
+                    help="fetch/reconcile only the pointer set (+ up to %d png); full bundle on demand" % POINTER_MAX_PNG)
+    ap.add_argument("--tarball-sha256", default="",
+                    help="expected sha256 of the suite tarball (producer side); mismatch = FAIL")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args(argv)
     if args.self_test:
         from cloud_fetch_verify_selftest import self_test
         return self_test()
-    if not args.api_base or not args.out_dir:
-        ap.error("--api-base and --out-dir are required (or use --self-test)")
+    if not args.out_dir:
+        ap.error("--out-dir is required (or use --self-test)")
+    if not args.api_base and not (args.cos_archive or args.cos_dir):
+        ap.error("--api-base is required unless --cos-archive or --cos-dir is given")
     return run(args)
 
 

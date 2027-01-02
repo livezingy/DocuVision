@@ -110,12 +110,14 @@ def self_test():
     cos_env_saved = {k: os.environ.pop(k, None) for k in cos_env_keys}
 
     def run_cli(api_key_env_value, task_id="t1", manifest=None, out=None,
-                cos_url=None, cos_dir=None, cos_archive=None, cos_bundle_key=""):
+                cos_url=None, cos_dir=None, cos_archive=None, cos_bundle_key="",
+                pointer_only=False, tarball_sha256="", api_base=base):
         out = out or tempfile.mkdtemp(prefix="cfv_out_", dir=tmp)
-        ns = argparse.Namespace(api_base=base, api_key_env="_CFV_KEY", task_id=task_id,
+        ns = argparse.Namespace(api_base=api_base, api_key_env="_CFV_KEY", task_id=task_id,
                                 out_dir=out, manifest=manifest, cos_url=cos_url,
                                 cos_dir=cos_dir, cos_archive=cos_archive,
-                                cos_bundle_key=cos_bundle_key)
+                                cos_bundle_key=cos_bundle_key, pointer_only=pointer_only,
+                                tarball_sha256=tarball_sha256)
         old = os.environ.get("_CFV_KEY")
         if api_key_env_value is None:
             os.environ.pop("_CFV_KEY", None)
@@ -241,6 +243,68 @@ def self_test():
     check("unsafe manifest path -> FAIL",
           code13 == 1 and any(c["id"].startswith("R:") and c["verdict"] == "FAIL"
                               for c in r13["cases"]))
+
+    # --- P1 pointer-first / tarball pin (design v4 7.1 / 10-B) ---
+    full = {"summary.txt": b"sum", "plan.tsv": b"plan", "S0/readings.json": b"{}",
+            "S0/fixture1_run1/result.json": b"big-result", "S0/fixture1_run1/proofpack.zip": b"big-zip",
+            "S0/server.log": b"log", "S3/ui_g5_readings.json": b"{}", "S3/ui_default_off.png": b"png",
+            "triage.md": b"t", "estimate.json": b"{}", "S0/a.png": b"a", "S0/b.png": b"b", "S0/zz_bulk.png": b"c"}
+    mfull = write_manifest("manifest_full.json", _manifest_for(full))
+    bfull = os.path.join(tmp, "suite_full.tar.gz")
+    with open(bfull, "wb") as fh:
+        fh.write(_bundle_bytes(full))
+    # 14) --pointer-only + no --api-base: A path SKIPPED-T0, only pointers (+3 png cap, UI png first)
+    #     fetched, non-pointer entries listed once as R-pointer-only, verdict PASS, exit 0
+    code14, out14 = run_cli(None, manifest=mfull, cos_archive=bfull, pointer_only=True, api_base=None)
+    r14 = json.load(open(os.path.join(out14, "fetch_readings.json"), encoding="utf-8"))
+    fetched14 = {os.path.relpath(os.path.join(b, f), out14).replace(os.sep, "/")
+                 for b, _d, fs in os.walk(out14) for f in fs}
+    byid14 = {c["id"]: c for c in r14["cases"]}
+    check("pointer-only: A path SKIPPED-T0 (no --api-base needed) + verdict PASS exit 0",
+          code14 == 0 and r14["verdict"] == "PASS" and byid14["A-path"]["verdict"] == "SKIPPED-T0")
+    check("pointer-only: pointers fetched, bulk (result/proofpack/server.log) NOT fetched",
+          all(p in fetched14 for p in ("summary.txt", "plan.tsv", "S0/readings.json", "triage.md",
+                                        "S3/ui_g5_readings.json", "S3/ui_default_off.png"))
+          and not any(p in fetched14 for p in ("S0/fixture1_run1/result.json",
+                                               "S0/fixture1_run1/proofpack.zip", "S0/server.log")))
+    check("pointer-only: png capped at 3 with the UI png kept (bulk png skipped) and counted in R-pointer-only",
+          sum(p.endswith(".png") for p in fetched14) == 3 and "S0/zz_bulk.png" not in fetched14
+          and byid14["R-pointer-only"]["actual"]["skipped"] == 4)
+    check("pointer-only: non-pointer entries carry no R: case (not NOT-OBTAINED)",
+          not any(c["id"] == "R:S0/server.log" for c in r14["cases"])
+          and any(n.startswith("pointer_only=true") for n in r14["notes"]))
+    # 15) full fetch (no flag) still gets everything: baseline behaviour unchanged
+    code15, out15 = run_cli("ktest", manifest=mfull, cos_archive=bfull)
+    r15 = json.load(open(os.path.join(out15, "fetch_readings.json"), encoding="utf-8"))
+    check("without --pointer-only the whole bundle is reconciled (no R-pointer-only case)",
+          code15 == 0 and r15["verdict"] == "PASS"
+          and not any(c["id"] == "R-pointer-only" for c in r15["cases"])
+          and any(c["id"] == "R:S0/server.log" and c["verdict"] == "PASS" for c in r15["cases"]))
+    # 16) --tarball-sha256: right pin -> PASS case + sha in notes; wrong pin -> FAIL exit 1
+    import hashlib as _h
+    good = _h.sha256(open(bfull, "rb").read()).hexdigest()
+    code16, out16 = run_cli("ktest", manifest=mfull, cos_archive=bfull, tarball_sha256=good.upper())
+    r16 = json.load(open(os.path.join(out16, "fetch_readings.json"), encoding="utf-8"))
+    t16 = [c for c in r16["cases"] if c["id"] == "B-tarball-sha256"]
+    check("tarball sha256 pin matches (case-insensitive hex) -> PASS case + sha in notes",
+          code16 == 0 and t16 and t16[0]["verdict"] == "PASS"
+          and any(n.startswith("tarball_sha256=" + good) for n in r16["notes"]))
+    code17, out17 = run_cli("ktest", manifest=mfull, cos_archive=bfull,
+                            tarball_sha256="0" * 64, pointer_only=True, api_base=None)
+    r17 = json.load(open(os.path.join(out17, "fetch_readings.json"), encoding="utf-8"))
+    t17 = [c for c in r17["cases"] if c["id"] == "B-tarball-sha256"]
+    check("tarball sha256 mismatch -> FAIL (exit 1) even in pointer-only mode",
+          code17 == 1 and r17["verdict"] == "FAIL" and t17 and t17[0]["verdict"] == "FAIL")
+    check("tarball sha always recorded in notes even without a pin",
+          any(n.startswith("tarball_sha256=" + good) for n in r15["notes"]))
+    # 18) pointer_subset unit: basenames matched at any depth, None filtered, png sorted-capped
+    from cloud_fetch_verify import pointer_subset
+    ps = pointer_subset([None, "x/S0/readings.json", "summary.txt", "z.png", "a.png", "m.png", "n.png"])
+    check("pointer_subset: depth-agnostic basenames, None dropped, png cap by sorted order",
+          ps == {"x/S0/readings.json", "summary.txt", "a.png", "m.png", "n.png"})
+    check("pointer_subset: ui_*.png outranks bulk pngs for the cap",
+          pointer_subset(["S0/a.png", "S0/b.png", "S0/c.png", "S3/ui_default_off.png"])
+          == {"S3/ui_default_off.png", "S0/a.png", "S0/b.png"})
 
     for k, v in cos_env_saved.items():
         if v is not None:

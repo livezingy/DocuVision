@@ -2,12 +2,12 @@
   "spec_version": "1.0.0",
   "purpose": "P-063 unified cloud scenario suite (framework first round, decision (a) 2027-01-01)",
   "plan": "TEMP/cloud-test-framework-plan-20270101.md (local only; W1/W6 frozen criteria)",
-  "pinned_head": "0b2f3e6",
+  "pinned_head": "2f1ed9e",
   "scope_guard": {
-    "base_head": "0b2f3e6",
+    "base_head": "2f1ed9e",
     "paths": ["backend", "packages"],
     "rule": "git diff --stat <base_head> -- backend packages must be empty AND git status --porcelain -- backend packages must be empty (untracked leftovers do NOT show in diff - user directive 2027-01-01); full dirty list is recorded into summary/manifest regardless",
-    "provenance": "re-anchor f94a387 -> 0b2f3e6 per Ying decision 2027-01-02 (design doc v4 §13 legacy #3): commit 985aa24 (guarded cv2 import in envelope_builder_helpers + regression test, backend/packages, +3 files/+79 lines) landed on feat/cloud-test-framework after f94a387, so git diff --stat f94a387 -- backend packages is no longer empty. G1 anchor e7bb861a7c64e53b expected unchanged (the cv2 fix does not touch the COI proofpack path); first round at 0b2f3e6 verifies the anchor still reproduces."
+    "provenance": "re-anchor f94a387 -> 0b2f3e6 per Ying decision 2027-01-02 (design doc v4 §13 legacy #3): commit 985aa24 (guarded cv2 import in envelope_builder_helpers + regression test, backend/packages, +3 files/+79 lines) landed on feat/cloud-test-framework after f94a387, so git diff --stat f94a387 -- backend packages is no longer empty. G1 anchor e7bb861a7c64e53b expected unchanged (the cv2 fix does not touch the COI proofpack path); first round at 0b2f3e6 verifies the anchor still reproduces. || Re-anchor 0b2f3e6 -> 2f1ed9e (P-063 closeout A1, Ying nod 2027-01-02): commit 2f1ed9e moved the proof_report literal tables (en/zh, PRIVACY_TEXT, KIE merge loop) into proof_report_literals.py -- backend only, verbatim (+2 import lines / -92 deletions), report.json bytes unaffected (only PRIVACY_TEXT enters JSON and its value is unchanged) -- to hold proof_report.py under the 500-line CI budget (lint_file_size.py runs on PR->main). G1 anchor e7bb861a7c64e53b expected unchanged; first round at 2f1ed9e verifies."
   },
   "normalization": {
     "report": {

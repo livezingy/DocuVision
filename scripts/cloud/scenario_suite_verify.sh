@@ -13,7 +13,7 @@
 #
 # Usage (Cloud Studio GPU / Linux, from scripts/cloud/):
 #   bash scenario_suite_verify.sh                       # pinned via spec
-#   EXPECTED_HEAD=0b2f3e6 bash scenario_suite_verify.sh # override pin
+#   EXPECTED_HEAD=2f1ed9e bash scenario_suite_verify.sh # override pin
 #   RUN_UI=1 bash scenario_suite_verify.sh              # run the UI leg here too
 #   bash scenario_suite_verify.sh --self-test           # local mock self-test
 #   SCENARIO_DRY=1 bash scenario_suite_verify.sh        # print plan + estimate, execute nothing

@@ -3,8 +3,9 @@
 // Promoted from TEMP/p1/ui_g5_check.mjs (2027-01-01) with parameterization.
 //
 // Usage (local machine with frontend/node_modules playwright; needs a live backend):
-//   node scripts/cloud/cloud_ui_verify.mjs --base-url https://<host> \
+//   node scripts/cloud/cloud_ui_verify.mjs --base-url https://<host>/frontend/index.html \
 //        --api-key-env DOCUVISION_TRIAL_API_KEY --out-dir <dir> --expect default-off
+//   node scripts/cloud/cloud_ui_verify.mjs --self-test     # synthetic readings, no browser
 //
 // Auth: the key is read from the env var named by --api-key-env and injected
 // into localStorage ("docuvision_trial_key", per frontend/shared/trial-key.js)
@@ -13,23 +14,28 @@
 // never logged, never written to files.
 //
 // Frozen assertions (P-063 G5, handoff 2026-12-31 section 12.1; calibrated
-// 2027-01-02 per Ying decision, spec p063.json G5 provenance / smoke 5.1-6):
+// 2027-01-02 per Ying decision, spec p063.json G5 provenance / smoke 5.1-6).
+// The pure part lives in evaluateG5() so the criteria are unit-tested by
+// --self-test against synthetic readings (no browser / backend needed):
 //   results rendered (precondition: "Processing Results" + FIELDS present, so
 //     the zero-counters below cannot pass on an empty page)
 //   .verification-chip[data-verdict] == 0
 //   verification section/selector count == 0
 //   "verification" word occurrences in body text == 0
-//   console errors == 0, same-origin failed network requests == 0
+//   console errors == 0, APP-OWN failed network requests == 0
+//     (app-own = same-origin as the page OR any /api/v1/* URL; third-party
+//     failures are recorded as an observation, never a product-defect assertion)
 //   all /api/v1/* responses 200 AND required call set superset of
 //     {health, document/profile, analyze, tasks/{id}/result}
 //     (the frozen "exactly 7" was a one-off count: health polling varies with
 //     latency; smoke retry showed 9 calls all 200 yet FAIL. Count is kept in
 //     readings as an observation, not an assertion.)
-//   third-party render-blocking resources (fonts.googleapis.com /
-//     fonts.gstatic.com) are route+fulfilled with an empty stylesheet so an
-//     offline/intranet host cannot pollute the console/network assertions
-//     (design doc v4 §13 legacy #1 test-side; product-side font decision is
-//     separate and pending)
+//   third-party font resources (fonts.googleapis.com / fonts.gstatic.com) are
+//     route+fulfilled with an empty stylesheet (harness safety net, design v4
+//     section 13 legacy #1 test-side D). Product-side option C (system font
+//     stack, Google Fonts link removed from frontend/index.html) was decided
+//     the same day, so third_party_route_fulfilled is EXPECTED to read 0; a
+//     non-zero value means a third-party font request crept back in.
 // Output: <out-dir>/ui_g5_readings.json + <out-dir>/ui_default_off.png.
 // Verdicts: PASS | FAIL (a frozen assertion is false) | AUTH-DENIED (any
 // /api/v1/* answered 401/403 - auth problem, not a product defect) | BLOCKED
@@ -45,8 +51,88 @@ import { fileURLToPath } from 'url';
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDir, '..', '..');
 
+const REQUIRED_API = [/\/health$/, /\/document\/profile$/, /\/analyze$/,
+                      /\/tasks\/[^/]+\/result$/];
+
+// App-own request = same-origin with the page OR any /api/v1/* URL (the API
+// may be served from another origin). An unparseable URL is counted as
+// app-own (fail-closed: never silently drop a failure we cannot classify).
+function isAppRequest(url, pageOrigin) {
+  if (url.includes('/api/v1/')) return true;
+  try { return new URL(url).origin === pageOrigin; } catch { return true; }
+}
+
+// Pure criteria evaluation over collected readings. Returns the assertion
+// map, the verdict and the derived lists; no I/O.
+export function evaluateG5({ summary, apiResponses, failedRequests, consoleErrors, pageOrigin }) {
+  const apiAll200 = apiResponses.length > 0 && apiResponses.every((r) => r.status === 200);
+  const requiredApiPresent = REQUIRED_API.every((re) =>
+    apiResponses.some((r) => re.test(r.path || '')));
+  const authDenied = apiResponses.some((r) => r.status === 401 || r.status === 403);
+  const appFailed = failedRequests.filter((line) => isAppRequest(line.split(' ')[1] || '', pageOrigin));
+  const assertions = {
+    resultsRendered: summary.hasResults === true,
+    zeroVerificationChips: summary.verificationChipCount === 0,
+    zeroVerificationSections: summary.verificationSectionCount === 0,
+    zeroVerificationWords: summary.verificationWordCount === 0,
+    zeroConsoleErrors: consoleErrors.length === 0,
+    zeroFailedRequests: appFailed.length === 0,
+    apiAll200,
+    apiRequiredCallsPresent: requiredApiPresent,
+  };
+  let verdict = 'PASS';
+  if (authDenied) verdict = 'AUTH-DENIED';
+  else if (!Object.values(assertions).every(Boolean)) verdict = 'FAIL';
+  return { assertions, verdict, appFailed, authDenied };
+}
+
+function selfTest() {
+  const origin = 'http://127.0.0.1:8000';
+  const okSummary = { hasResults: true, verificationChipCount: 0, verificationSectionCount: 0,
+                      verificationWordCount: 0 };
+  const api = (...paths) => paths.map((p) => ({ status: 200, method: 'GET', path: p }));
+  const FULL = ['/health', '/health', '/health', '/health', '/document/profile', '/analyze',
+                '/tasks/bc372898-0000-0000-0000-000000000000/result', '/page-image/1', '/blocks'];
+  const run = (over) => evaluateG5({ summary: okSummary, apiResponses: api(...FULL),
+    failedRequests: [], consoleErrors: [], pageOrigin: origin, ...over });
+  const cases = [
+    ['smoke retry shape: 9 calls all 200 + required set -> PASS (count is observation)',
+      run({}), 'PASS', (r) => r.assertions.apiRequiredCallsPresent === true],
+    ['missing tasks/{id}/result -> FAIL', run({ apiResponses: api(...FULL.slice(0, 6)) }),
+      'FAIL', (r) => r.assertions.apiRequiredCallsPresent === false],
+    ['any 401 -> AUTH-DENIED (auth problem, not defect)',
+      run({ apiResponses: [...api(...FULL), { status: 401, method: 'GET', path: '/health' }] }),
+      'AUTH-DENIED', (r) => r.authDenied === true],
+    ['third-party font failure is an observation, not an assertion',
+      run({ failedRequests: ['GET https://fonts.gstatic.com/s/inter.woff2 net::ERR_TIMED_OUT'] }),
+      'PASS', (r) => r.appFailed.length === 0],
+    ['same-origin failed request -> FAIL',
+      run({ failedRequests: [`GET ${origin}/frontend/styles.css net::ERR_FAILED`] }),
+      'FAIL', (r) => r.assertions.zeroFailedRequests === false],
+    ['cross-origin /api/v1/* failure counts as app-own -> FAIL',
+      run({ failedRequests: ['GET https://api.example.com/api/v1/health net::ERR_FAILED'] }),
+      'FAIL', (r) => r.appFailed.length === 1],
+    ['empty results page fails the precondition (zero counters cannot pass vacuously)',
+      run({ summary: { ...okSummary, hasResults: false } }),
+      'FAIL', (r) => r.assertions.resultsRendered === false],
+    ['zero API calls -> FAIL (no vacuous all-200)', run({ apiResponses: [] }), 'FAIL',
+      (r) => r.assertions.apiAll200 === false],
+    ['unparseable failed URL is counted (fail-closed)',
+      run({ failedRequests: ['GET not-a-url x'] }), 'FAIL', (r) => r.appFailed.length === 1],
+    ['console error -> FAIL', run({ consoleErrors: ['PAGEERROR: boom'] }), 'FAIL',
+      (r) => r.assertions.zeroConsoleErrors === false],
+  ];
+  let passed = 0;
+  for (const [label, r, want, extra] of cases) {
+    if (r.verdict === want && extra(r)) passed += 1;
+    else console.error(`[ui-verify][SELFTEST-FAIL] ${label}: verdict=${r.verdict} want=${want}`);
+  }
+  console.log(`[ui-verify][SELFTEST] ${passed}/${cases.length} passed`);
+  return passed === cases.length ? 0 : 1;
+}
+
 function parseArgs(argv) {
-  const args = { expect: 'default-off', apiKeyEnv: 'DOCUVISION_TRIAL_API_KEY' };
+  const args = { expect: 'default-off', apiKeyEnv: 'DOCUVISION_TRIAL_API_KEY', selfTest: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--base-url') args.baseUrl = argv[++i];
@@ -55,8 +141,10 @@ function parseArgs(argv) {
     else if (a === '--expect') args.expect = argv[++i];
     else if (a === '--file') args.file = argv[++i];
     else if (a === '--playwright') args.playwright = argv[++i];
+    else if (a === '--self-test') args.selfTest = true;
     else throw new Error(`unknown arg: ${a}`);
   }
+  if (args.selfTest) return args;
   if (!args.baseUrl || !args.outDir) {
     throw new Error('--base-url and --out-dir are required');
   }
@@ -75,6 +163,8 @@ const args = (() => {
   try { return parseArgs(process.argv.slice(2)); }
   catch (e) { fail(e.message, 2); }
 })();
+
+if (args.selfTest) process.exit(selfTest());
 
 const key = process.env[args.apiKeyEnv] || '';
 if (!key) {
@@ -102,6 +192,7 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
 const consoleErrors = [];
 const failedRequests = [];
 const apiResponses = [];
+let thirdPartyFulfilled = 0;
 
 page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
 page.on('pageerror', (e) => consoleErrors.push(`PAGEERROR: ${e.message}`));
@@ -113,12 +204,15 @@ page.on('response', (r) => {
   }
 });
 
-// third-party render-blocking resources: fulfill with an empty stylesheet so
-// they complete successfully (no console error / no failed request) even on
-// hosts without public internet access (smoke 5.1-6b evidence, 2027-01-02)
+// harness safety net: fulfill third-party font resources with an empty
+// stylesheet so an intranet host cannot pollute the assertions (smoke 5.1-6b).
+// Since product-side option C the page no longer references them; the counter
+// in the readings proves that (expected 0).
 for (const re of [/fonts\.googleapis\.com/, /fonts\.gstatic\.com/]) {
-  await page.route(re, (route) =>
-    route.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+  await page.route(re, (route) => {
+    thirdPartyFulfilled += 1;
+    return route.fulfill({ status: 200, contentType: 'text/css', body: '' });
+  });
 }
 
 try {
@@ -153,38 +247,12 @@ try {
     };
   });
 
-  // calibrated G5 criteria (spec p063.json provenance, Ying 2027-01-02):
-  // all /api/v1/* 200 + required call set; count recorded as observation.
-  const REQUIRED_API = [/\/health$/, /\/document\/profile$/, /\/analyze$/,
-                        /\/tasks\/[^/]+\/result$/];
-  const apiAll200 = apiResponses.length > 0 && apiResponses.every((r) => r.status === 200);
-  const requiredApiPresent = REQUIRED_API.every((re) =>
-    apiResponses.some((r) => re.test(r.path || '')));
-  const authDenied = apiResponses.some((r) => r.status === 401 || r.status === 403);
-  // same-origin failed requests only: third-party failures (any non-page-origin
-  // host not covered by the fonts route) are recorded as an observation, not a
-  // product-defect assertion
   let pageOrigin = '';
   try { pageOrigin = new URL(args.baseUrl).origin; } catch { /* keep '' */ }
-  const appFailed = failedRequests.filter((line) => {
-    const url = line.split(' ')[1] || '';
-    try { return new URL(url).origin === pageOrigin; } catch { return true; }
-  });
-  const assertions = {
-    resultsRendered: summary.hasResults === true,
-    zeroVerificationChips: summary.verificationChipCount === 0,
-    zeroVerificationSections: summary.verificationSectionCount === 0,
-    zeroVerificationWords: summary.verificationWordCount === 0,
-    zeroConsoleErrors: consoleErrors.length === 0,
-    zeroFailedRequests: appFailed.length === 0,
-    apiAll200,
-    apiRequiredCallsPresent: requiredApiPresent,
-  };
+  const { assertions, verdict, appFailed } = evaluateG5({
+    summary, apiResponses, failedRequests, consoleErrors, pageOrigin });
   await page.screenshot({ path: resolve(args.outDir, 'ui_default_off.png'), fullPage: true });
 
-  let verdict = 'PASS';
-  if (authDenied) verdict = 'AUTH-DENIED';
-  else if (!Object.values(assertions).every(Boolean)) verdict = 'FAIL';
   const readings = {
     base_url: args.baseUrl,
     expect: args.expect,
@@ -195,6 +263,7 @@ try {
     browser_version: browserVersion,
     api_call_count: apiResponses.length,
     third_party_failed_requests: failedRequests.length - appFailed.length,
+    third_party_route_fulfilled: thirdPartyFulfilled,
     summary,
     console_errors: consoleErrors,
     failed_requests: failedRequests,

@@ -10,6 +10,15 @@ from typing import Any, Dict, List, Optional
 
 from loguru import logger  # _apply_inverse_rotation warns when cv2 is unavailable
 
+try:
+    import cv2
+except Exception:  # pragma: no cover - optional in lightweight local test env
+    # Restored guarded import: _apply_inverse_rotation checks `cv2 is None`,
+    # but the split-batch-3 header dropped it -> NameError on the rotated-page
+    # path (cloud round suite_20270102_000102 fixture4: "name 'cv2' is not
+    # defined"). Mirrors envelope_builder.py.
+    cv2 = None  # type: ignore[assignment]
+
 
 def _as_confidence(value: Any, default: Optional[float] = None) -> Optional[float]:
     """Coerce layout block confidence; None/missing/invalid → default (None = 未测量 ≠ 0)."""

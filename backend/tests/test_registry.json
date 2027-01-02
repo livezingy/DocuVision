@@ -310,5 +310,9 @@
  "test_layout_raster_lifecycle.py": {
   "kind": "full",
   "note": "P-063 P2-5: engine raster page lifecycle exception cleanup + threshold single source (mock)"
+ },
+ "test_envelope_inverse_rotation.py": {
+  "kind": "full",
+  "note": "envelope_builder_helpers cv2 guarded-import regression (W7 rotated-page NameError, mock)"
  }
 }

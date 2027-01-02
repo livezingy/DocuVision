@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Cloud test framework v4.2 §7.4 P1 (`scripts/cloud/`)**: the T2 suite now runs with a per-round
+  **ephemeral API key** (generated when `API_KEY` / `DOCUVISION_TRIAL_API_KEY` is empty, injected into the
+  server process and the UI leg through their environment only, never logged; `summary.txt` records
+  `api_key_set=ephemeral|provided|none`), prints a plan-phase **duration estimate** banner for the platform
+  auto-shutdown timer (`cloud_estimate.py` → `estimate.json`; per-scenario `elapsed_seconds:` lines feed the
+  next round's P90), writes the `SUITE_DONE` sentinel last via the EXIT trap (missing = round cut off), runs
+  `cloud_triage.py` after the judge loop (tracebacks with ±15 lines, task end states, GPU / version
+  fingerprint, pin diff, scope_guard re-check computed last, key redaction; hints such as the W7
+  `NameError: name 'cv2' is not defined` pattern), and uploads the tarball plus up to 3 screenshots through
+  `cos_put_verify.py` (SDK `PutObject` ETag-vs-MD5, coscmd fallback `unverified-etag`, `B-NOT-OBTAINED`
+  when no tool). `SUITE_FAIL_FAST=0` keeps going after a FAIL (default unchanged). `cloud_fetch_verify.py`
+  gains `--pointer-only` (pointer set + ≤3 `ui_*.png`, `--api-base` optional with an archive) and
+  `--tarball-sha256` (producer-side pin). `cloud_ui_verify.mjs` extracts the calibrated G5 criteria into a
+  pure `evaluateG5()` with `--self-test` (10 synthetic cases), adds the cross-origin `/api/v1/*` clause and
+  a `third_party_route_fulfilled` observation. Four spec templates with `est_seconds` + `_guide` land in
+  `scenario_specs/_templates/`. Self-tests: suite 9/9, judge 27/27, fetch 27/27, put 19/19, triage 24/24,
+  estimate 15/15, mjs 10/10 (local only; GPU / COS legs verified on Cloud).
+
 - **P-063 — Field-level verification contract (flag-gated, default off)**: new `KIE_VERIFICATION_ENABLED`
   setting wires a `verification_step` (after `evidence_step`, before `pii_mask_step`) that injects four
   contract params into the pure judge `services/kie/verification.py` (`assign_verdict` + `quote_match` +
@@ -30,6 +48,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   files are registered `kind: full` in `test_registry.json`.
 
 ### Removed
+
+- **Google Fonts render-blocking stylesheet** (`frontend/index.html`): the two `preconnect` links and the
+  `fonts.googleapis.com` stylesheet were a render-blocking external request that timed out on intranet /
+  mainland hosts (first paint blocked until connection timeout, cloud smoke S6 2027-01-02). The page now
+  relies on the system font stack already declared in `styles.css` / `shared/tokens.css`
+  (`--font-sans` / `--font-mono` keep `'Inter'` / `'JetBrains Mono'` as first choice when installed locally,
+  then fall back to the platform fonts). Decision: option C, 2027-01-02.
 
 - **P-061 — Sheets push writes KIE rows (`KIE_<doc_type>` + `LineItems` tabs)**: the single-task
   `POST /api/v1/tasks/{task_id}/sheets-push` now writes the task's `kie_fields` (v1) as one row into a

@@ -386,8 +386,12 @@ run_ui_scenario() {  # $1=SDIR ; 0 delegated/ran (judge decides) / 8 auth / 1 ab
   start_server "$sdir" || return 1
   auth_preflight; arc=$?
   if [ "$arc" != "0" ]; then stop_server; return "$arc"; fi
+  # backend has no root route: only the /frontend static directory is mounted
+  # (backend/app/main.py:123-125), so the UI base-url must carry
+  # /frontend/index.html (smoke record S6, 2027-01-02: root path -> #fileInput
+  # timeout on a 404 JSON page)
   env DOCUVISION_TRIAL_API_KEY="$API_KEY" timeout "$SCENARIO_TIMEOUT" \
-    node "$SCRIPT_DIR/cloud_ui_verify.mjs" --base-url "$BASE_URL" \
+    node "$SCRIPT_DIR/cloud_ui_verify.mjs" --base-url "$BASE_URL/frontend/index.html" \
       --api-key-env DOCUVISION_TRIAL_API_KEY --out-dir "$sdir" --expect default-off
   rc=$?
   stop_server

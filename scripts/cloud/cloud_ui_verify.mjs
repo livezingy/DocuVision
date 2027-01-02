@@ -12,14 +12,24 @@
 // the X-API-Key header. The ?key= query form is NEVER used and the key is
 // never logged, never written to files.
 //
-// Frozen assertions (P-063 G5, handoff 2026-12-31 section 12.1):
+// Frozen assertions (P-063 G5, handoff 2026-12-31 section 12.1; calibrated
+// 2027-01-02 per Ying decision, spec p063.json G5 provenance / smoke 5.1-6):
 //   results rendered (precondition: "Processing Results" + FIELDS present, so
 //     the zero-counters below cannot pass on an empty page)
 //   .verification-chip[data-verdict] == 0
 //   verification section/selector count == 0
 //   "verification" word occurrences in body text == 0
-//   console errors == 0, failed network requests == 0
-//   exactly 7 /api/v1/* responses, all HTTP 200
+//   console errors == 0, same-origin failed network requests == 0
+//   all /api/v1/* responses 200 AND required call set superset of
+//     {health, document/profile, analyze, tasks/{id}/result}
+//     (the frozen "exactly 7" was a one-off count: health polling varies with
+//     latency; smoke retry showed 9 calls all 200 yet FAIL. Count is kept in
+//     readings as an observation, not an assertion.)
+//   third-party render-blocking resources (fonts.googleapis.com /
+//     fonts.gstatic.com) are route+fulfilled with an empty stylesheet so an
+//     offline/intranet host cannot pollute the console/network assertions
+//     (design doc v4 §13 legacy #1 test-side; product-side font decision is
+//     separate and pending)
 // Output: <out-dir>/ui_g5_readings.json + <out-dir>/ui_default_off.png.
 // Verdicts: PASS | FAIL (a frozen assertion is false) | AUTH-DENIED (any
 // /api/v1/* answered 401/403 - auth problem, not a product defect) | BLOCKED
@@ -87,6 +97,7 @@ if (!existsSync(fixture)) fail(`fixture missing: ${fixture}`);
 mkdirSync(args.outDir, { recursive: true });
 
 const browser = await chromium.launch({ headless: true });
+const browserVersion = browser.version();
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
 const consoleErrors = [];
 const failedRequests = [];
@@ -102,6 +113,14 @@ page.on('response', (r) => {
   }
 });
 
+// third-party render-blocking resources: fulfill with an empty stylesheet so
+// they complete successfully (no console error / no failed request) even on
+// hosts without public internet access (smoke 5.1-6b evidence, 2027-01-02)
+for (const re of [/fonts\.googleapis\.com/, /fonts\.gstatic\.com/]) {
+  await page.route(re, (route) =>
+    route.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+}
+
 try {
   // inject the trial key before any page script runs (trial-key.js reads it)
   await page.addInitScript((k) => {
@@ -111,10 +130,14 @@ try {
   await page.goto(args.baseUrl, { waitUntil: 'networkidle', timeout: 60000 });
   await page.setInputFiles('#fileInput', fixture);
   await page.getByRole('button', { name: 'Run Analysis' }).click();
+  // Playwright signature is waitForFunction(fn, arg, options) -- the options
+  // object was previously passed as `arg`, so the timeout silently stayed at
+  // the 30s default and KIE cold-load (>30s) tripped resultsRendered:false
+  // (smoke 5.1-6a evidence, 2027-01-02).
   await page.waitForFunction(() => {
     const t = document.body.innerText || '';
     return /processing results/i.test(t) && /summary/i.test(t) && !/processing queue\s*1/i.test(t);
-  }, { timeout: 240000 }).catch((e) => console.log('WAIT_NOTE:', e.message));
+  }, null, { timeout: 240000 }).catch((e) => console.log('WAIT_NOTE:', e.message));
   await page.waitForTimeout(3000);
 
   const summary = await page.evaluate(() => {
@@ -130,16 +153,32 @@ try {
     };
   });
 
-  const apiOk = apiResponses.length === 7 && apiResponses.every((r) => r.status === 200);
+  // calibrated G5 criteria (spec p063.json provenance, Ying 2027-01-02):
+  // all /api/v1/* 200 + required call set; count recorded as observation.
+  const REQUIRED_API = [/\/health$/, /\/document\/profile$/, /\/analyze$/,
+                        /\/tasks\/[^/]+\/result$/];
+  const apiAll200 = apiResponses.length > 0 && apiResponses.every((r) => r.status === 200);
+  const requiredApiPresent = REQUIRED_API.every((re) =>
+    apiResponses.some((r) => re.test(r.path || '')));
   const authDenied = apiResponses.some((r) => r.status === 401 || r.status === 403);
+  // same-origin failed requests only: third-party failures (any non-page-origin
+  // host not covered by the fonts route) are recorded as an observation, not a
+  // product-defect assertion
+  let pageOrigin = '';
+  try { pageOrigin = new URL(args.baseUrl).origin; } catch { /* keep '' */ }
+  const appFailed = failedRequests.filter((line) => {
+    const url = line.split(' ')[1] || '';
+    try { return new URL(url).origin === pageOrigin; } catch { return true; }
+  });
   const assertions = {
     resultsRendered: summary.hasResults === true,
     zeroVerificationChips: summary.verificationChipCount === 0,
     zeroVerificationSections: summary.verificationSectionCount === 0,
     zeroVerificationWords: summary.verificationWordCount === 0,
     zeroConsoleErrors: consoleErrors.length === 0,
-    zeroFailedRequests: failedRequests.length === 0,
-    apiCalls7All200: apiOk,
+    zeroFailedRequests: appFailed.length === 0,
+    apiAll200,
+    apiRequiredCallsPresent: requiredApiPresent,
   };
   await page.screenshot({ path: resolve(args.outDir, 'ui_default_off.png'), fullPage: true });
 
@@ -153,6 +192,9 @@ try {
     api_key_env: args.apiKeyEnv,
     key_logged: false,
     query_key_used: false,
+    browser_version: browserVersion,
+    api_call_count: apiResponses.length,
+    third_party_failed_requests: failedRequests.length - appFailed.length,
     summary,
     console_errors: consoleErrors,
     failed_requests: failedRequests,

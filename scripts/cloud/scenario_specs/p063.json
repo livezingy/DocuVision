@@ -2,11 +2,12 @@
   "spec_version": "1.0.0",
   "purpose": "P-063 unified cloud scenario suite (framework first round, decision (a) 2027-01-01)",
   "plan": "TEMP/cloud-test-framework-plan-20270101.md (local only; W1/W6 frozen criteria)",
-  "pinned_head": "f94a387",
+  "pinned_head": "0b2f3e6",
   "scope_guard": {
-    "base_head": "f94a387",
+    "base_head": "0b2f3e6",
     "paths": ["backend", "packages"],
-    "rule": "git diff --stat <base_head> -- backend packages must be empty AND git status --porcelain -- backend packages must be empty (untracked leftovers do NOT show in diff - user directive 2027-01-01); full dirty list is recorded into summary/manifest regardless"
+    "rule": "git diff --stat <base_head> -- backend packages must be empty AND git status --porcelain -- backend packages must be empty (untracked leftovers do NOT show in diff - user directive 2027-01-01); full dirty list is recorded into summary/manifest regardless",
+    "provenance": "re-anchor f94a387 -> 0b2f3e6 per Ying decision 2027-01-02 (design doc v4 §13 legacy #3): commit 985aa24 (guarded cv2 import in envelope_builder_helpers + regression test, backend/packages, +3 files/+79 lines) landed on feat/cloud-test-framework after f94a387, so git diff --stat f94a387 -- backend packages is no longer empty. G1 anchor e7bb861a7c64e53b expected unchanged (the cv2 fix does not touch the COI proofpack path); first round at 0b2f3e6 verifies the anchor still reproduces."
   },
   "normalization": {
     "report": {
@@ -89,7 +90,7 @@
       "expect": "default-off",
       "script": "scripts/cloud/cloud_ui_verify.mjs",
       "expected": [
-        {"id": "G5-zero-verification-rendering", "type": "ui_default_off", "source": "handoff section 12.1 G5: .verification-chip[data-verdict]=0, verification section=0, verification word count=0, console 0 error, network 0 failed, 7 /api/v1/* calls all 200"}
+        {"id": "G5-zero-verification-rendering", "type": "ui_default_off", "source": "handoff section 12.1 G5 (frozen 2026-12-31): .verification-chip[data-verdict]=0, verification section=0, verification word count=0, console 0 error, network 0 failed. Calibrated 2027-01-02 per Ying decision (design doc v4 §13 legacy #1/#2, smoke record 5.1-6): the frozen 'exactly 7 /api/v1/* calls all 200' was a one-off count (health polling varies with latency; smoke retry showed 9 calls all 200 yet FAIL) -> calibrated to: all /api/v1/* responses 200 AND required call set superset of {health, document/profile, analyze, tasks/{id}/result}, count kept as observation; third-party render-blocking resources (fonts.googleapis.com/fonts.gstatic.com) are route+fulfilled in-script and excluded from the network/console assertions (test-side fix; product-side font decision is legacy #1, separate)"}
       ]
     }
   ]

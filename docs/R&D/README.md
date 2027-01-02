@@ -60,6 +60,7 @@ Deletion rule: a pack/record is deletable once **no tracked document still refer
 | [R-004/R-004-执行包-审核记录.md](runs/R-004/R-004-执行包-审核记录.md) | R-004 执行包 v1.1 审核记录（有条件通过：P1×3 / P2×6；已回投 bus @ `309f5bb7`；v1.2 处置闭环） |
 | [cloud-test-orchestration-20261231.md](runs/cloud-test-orchestration-20261231.md) | 统一云端测试编排流程粗分与选型 v0.1（T0–T6 任务分类、决策树、A/B/C 总控骨架、标准化与对抗性检查；供 P-064+ 新会话选脚本/流程） |
 | [p-063/cloud-test-framework-plan-20270101.md](runs/p-063/cloud-test-framework-plan-20270101.md) | P-063 云端场景套件框架首轮执行包（W1–W7；冻结判据出处与三项拍板：钉版=(a) scope_guard、COS SDK 取回、首轮启用 key；从 `TEMP/` 归档，供 `scripts/cloud/scenario_specs/p063.json` 出处追溯） |
+| [p-063/w7-first-round-execution-20270102.md](runs/p-063/w7-first-round-execution-20270102.md) | P-063 W7 首轮执行记录（4 跑时间线；S0 PASS×3 连 G1 锚复现；S1 判据修订 requires_key + rotated 供件；cv2 NameError 缺陷登记与暂缓裁决；COS 前缀根因 `docuvision-test-evidence/*`；挂账 7 项） |
 
 > 2026-11-15 拉取登记：`runs/R-003/` 与 `runs/R-004/` 各含 `pack.md` / `contract.md` 及同名 `.provenance.txt` 侧车；v1.1 首拉 `agent-bus@af57c881`（`via: bus-fetch -Provenance`），v1.2 更拉 `agent-bus@5c62c477`（github.com:443 三连失败改道 gh api contents raw，blob sha 四件对拍一致）；消费登记见仓根 `bus-refs.md`。
 

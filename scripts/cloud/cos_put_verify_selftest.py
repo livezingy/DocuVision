@@ -6,6 +6,12 @@ budget. The fake qcloud_cos module computes a real content MD5 for the ETag
 (so the comparison path is exercised end to end); the stub ``coscmd`` records
 its argv so the fallback is proven to upload the right key. Runs on Linux
 (shell stub) and Windows (.cmd stub; shutil.which honours PATHEXT).
+
+Hermetic from the host (2027-01-02, cloud R2 17/19): HOME / USERPROFILE point
+at the scratch dir for the whole run, so an operator's ~/.cos.conf cannot fill
+in the credentials that case 6 deliberately removes; the "no tool" PATH drops
+every directory that ships a coscmd -- matched by the file, not by the
+directory name, because the real CLI lives in <venv>/bin|Scripts.
 """
 from __future__ import annotations
 
@@ -62,6 +68,19 @@ def _write_stub(bin_dir, log):
                  % log)
 
 
+def _has_coscmd(path_dir):
+    """True when a PATH directory ships a coscmd launcher (real CLI or stub); mirrors shutil.which."""
+    names = ["coscmd"] + (["coscmd" + e for e in os.environ.get("PATHEXT", "").split(os.pathsep) if e]
+                          if os.name == "nt" else [])
+    return any(os.path.isfile(os.path.join(path_dir, n)) for n in names)
+
+
+def path_without_coscmd(path):
+    """PATH minus every directory that ships a coscmd. Matched by the file, not the directory name:
+    the real CLI lives in <venv>/bin|Scripts, whose name does not contain "coscmd" (cloud R2 17/19)."""
+    return os.pathsep.join(p for p in path.split(os.pathsep) if p and not _has_coscmd(p))
+
+
 def self_test():
     ok = total = 0
 
@@ -76,13 +95,17 @@ def self_test():
     root = tempfile.mkdtemp(prefix="cput_selftest_")
     saved_env = {k: os.environ.pop(k, None) for k in list(ENV) + ["COS_TOKEN", "COS_PREFIX"]}
     saved_path, saved_loader = os.environ.get("PATH"), cpv.load_cos_sdk
+    # Host isolation: resolve_cos_conf expands ~ against HOME / USERPROFILE, so the operator's
+    # ~/.cos.conf must not be reachable while the self-test runs (restored in finally).
+    saved_home = {k: os.environ.get(k) for k in ("HOME", "USERPROFILE")}
+    os.environ["HOME"] = os.environ["USERPROFILE"] = root
     try:
         os.environ.update(ENV)
         bin_dir = os.path.join(root, "bin")
         stub_log = os.path.join(root, "coscmd.log")
         _write_stub(bin_dir, stub_log)
         with_stub = bin_dir + os.pathsep + (saved_path or "")
-        without_stub = os.pathsep.join(p for p in (saved_path or "").split(os.pathsep) if "coscmd" not in p.lower())
+        without_stub = path_without_coscmd(saved_path or "")
         f1, f2 = os.path.join(root, "suite.tar.gz"), os.path.join(root, "ui_default_off.png")
         for path, body in ((f1, b"tar-bytes-" * 1000), (f2, b"png-bytes")):
             with open(path, "wb") as fh:
@@ -213,6 +236,11 @@ def self_test():
                 os.environ[k] = v
         if saved_path is not None:
             os.environ["PATH"] = saved_path
+        for k, v in saved_home.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
         shutil.rmtree(root, ignore_errors=True)
     print("[put][SELFTEST] %d/%d passed" % (ok, total))
     return 0 if ok == total else 1

@@ -95,6 +95,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`cos_put_verify.py --self-test` was not hermetic from the host (cloud R2, 2027-01-02)**: on a machine
+  that has `~/.cos.conf` and a real `coscmd` on `PATH` (the cloud host keeps the CLI in `<venv>/bin`,
+  a directory whose name does not contain `coscmd`), 2 of 19 cases failed -- removing `COS_SECRET_KEY`
+  from the env was undone by `resolve_cos_conf` re-reading the operator's config, and the "no tool"
+  case found the real CLI and invoked it twice with the scratch files under the test prefix `p063/w7`
+  (outside the authorized prefix, which the prefix-scoped policy denied in W7). The self-test now points
+  `HOME` / `USERPROFILE` at its scratch dir for the run (restored afterwards) and drops every `PATH`
+  entry that ships a `coscmd`, matched by the file rather than by directory name. Production upload
+  paths are unchanged; still 19/19 on clean and contaminated hosts.
+
 - **P-061 — "Push to Google Sheets" wrote 0 rows on Invoice / Receipt KIE results and reported success**:
   the push only read `mapped_table_rows`, which KIE results never carry, so the request never reached
   Google and the UI showed a green `Pushed 0 rows` toast (defect report `runs/P-061/defect-report-v1.md`).
